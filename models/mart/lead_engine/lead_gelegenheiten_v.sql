@@ -4,7 +4,8 @@
            zuletzt gesehen in den letzten 30 Tagen, ohne ausgeschlossene (Festanstellung ueber Vermittler). Zweck: Tagesliste der besten
            Gelegenheiten per MCP/Skill lesen.
     Duenne View: Tabelle lead_gelegenheiten (Tageslauf) + juengstes KI-Urteil live aus landing.lead_engine_ki_bewertung (Urteile von 06:30 sofort sichtbar).
-    Schluessel: gelegenheit_id (erste Spalte, Schluessel zum Blaettern) und gelegenheit_key als varchar (das MCP-Blaettern scheitert an grossen bigint-Schluesseln).
+    Schluessel: gelegenheit_id (erste Spalte, Schluessel zum Blaettern) und gelegenheit_key als varchar (das MCP-Blaettern scheitert an grossen bigint-Schluesseln);
+                firma_id (varchar, Hash des Masters) als Schluessel zu lead_firmen_v und lead_ki_offen_v, NULL ohne Master-Zuordnung.
     Bewertung: lead_typ, vorscore und alle Bausteine (p_*), begruendung_kurz, themen. Punkte aus ref_lead_engine__gewicht
                (Seed-Startwerte, ueberschrieben durch die Gewichte aus der Landing-Quelle suchprofil).
     Status: Lead-Status aus dem Suchprofil (juengster Eintrag zur gelegenheit_id); beworben/kontaktiert/kein Fit/erledigt und
@@ -13,6 +14,7 @@
     Quellen: lead_gelegenheiten, landing.lead_engine_ki_bewertung
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.1 Duenne View auf der Tabelle lead_gelegenheiten (MCP-Laufzeit)
+    Version: 2026-12-20 V1.2 firma_id ergaenzt (Schluessel zu lead_firmen_v fuer das Lead Engine Board)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -30,7 +32,7 @@ select
     t.begruendung_kurz, t.themen,
     t.titel, t.text, t.url,
     t.quellen,
-    t.firma_name, t.ist_konzern,
+    t.firma_name, t.firma_id, t.ist_konzern,
     t.groesse, t.mitarbeiter, t.technologien,
     t.ort, t.ort_quelle, t.plz, t.bundesland, t.ist_remote, t.ist_hybrid,
     t.vertragsart, t.veroeffentlicht_am, t.datum_geschaetzt, t.tage_online, t.reaktionen,

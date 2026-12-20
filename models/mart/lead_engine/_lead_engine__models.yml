@@ -186,6 +186,12 @@ models:
         description: "Quellen, in denen die Gelegenheit gefunden wurde (karriere, theirstack, website, freelancer, adzuna, ted), kommagetrennt."
       - name: firma_name
         description: "Name der Firma (Arbeitgeber/Auftraggeber). Bei TED der Auftraggeber, bei freelancer.at meist leer oder 'UNKNOWN'."
+      - name: firma_id
+        description: "Schlüssel der Master-Firma (Text, Hash des Masters, 32 Zeichen); verbindet die Gelegenheit mit lead_firmen_v.firma_id und lead_ki_offen_v.firma_id. Leer (NULL), wenn die Firma keinem Master zugeordnet ist (z. B. freelancer.at, TED)."
+        data_tests:
+          - relationships:
+              arguments: {to: ref('lead_firmen'), field: firma_id}
+              config: {severity: warn, where: "firma_id is not null"}
       - name: ist_konzern
         description: "1 = Konzern oder Konzerntochter (über 2.500 Mitarbeiter, Konzernhinweis oder fremde Jobdomain im Impressum), sonst 0."
       - name: groesse
