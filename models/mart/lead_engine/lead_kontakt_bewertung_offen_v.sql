@@ -4,7 +4,7 @@
     Ohne Job-Kontakte, deren Profil bei der Firma auf der Merkliste steht (steuerung.kontakt_ausschluss, SHA2-256 der kleingeschriebenen Adresse).
     Auftrag kontakt_pruefen aus dem Board (offen: erledigt_am leer, keine Bewertung seit erstellt_am): grund 'angefordert', auch fuer bewertete
       Kontakte, jeden Status und unabhaengig von der Merkliste; gesperrte Firmen nie. Sonst grund 'neu'.
-      Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 006): keine Auftraege, grund 'neu'; nach der Migration ist ein dbt-Lauf noetig.
+      Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 009): keine Auftraege, grund 'neu'; nach der Migration ist ein dbt-Lauf noetig.
     Lead-Kontext: die Gelegenheit, zu der gesucht wurde. Leer, wenn keine angegeben ist oder sie aus dem 30-Tage-Fenster gefallen ist.
     Schluessel: kontakt_id (varchar, erste Spalte; das MCP-Blaettern scheitert an grossen bigint-Schluesseln).
     Quellen: steuerung.kontakt, steuerung.kontakt_bewertung, steuerung.kontakt_ausschluss, steuerung.firma_status, lead_gelegenheiten, lead_firmen,
@@ -15,7 +15,7 @@
 #}
 {{ config(materialized='view', tags=['report']) }}
 
-{#- Board-Migration 006: Auftraege mit erstellt_am -#}
+{#- Board-Migration 009: Auftraege mit erstellt_am -#}
 {%- set mit_auftraegen = lead_engine_hat_spalte('ki_auftrag', 'erstellt_am') %}
 
 with ki as (   -- juengstes Urteil je Gelegenheit, live

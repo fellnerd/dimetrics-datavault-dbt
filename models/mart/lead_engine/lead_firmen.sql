@@ -7,6 +7,7 @@
            fuer den MCP (Data API builder) zu langsam. Alle Spalten wie bisher in lead_firmen_v, ohne ki_*; zusaetzlich groessenklasse_code.
     Schluessel: firma_id (varchar, Hash des Masters); PK-Index, dazu Index auf bester_vorscore.
     Quellen: bv_gelegenheit_score, bv_stelle_cluster, bv_stelle_thema, Firmenbuch-Satelliten
+    Version: 2026-12-25 V1.4 domain: die haeufigste je Master statt der alphabetisch ersten
     Version: 2026-12-25 V1.3 domain je Master (fuer website in lead_kontakt_offen_v bei Master 'fn:')
     Version: 2026-11-04 V1.0 Aus lead_firmen_v (V1.0) als Tabelle materialisiert
     Version: 2026-12-25 V1.2 fn auch aus den Vergabedaten (Auftragnehmer eines Zuschlags), wenn das Firmenbuch keine liefert
@@ -102,10 +103,17 @@ abschluss as (   -- Kennzahlen des juengsten Jahresabschlusses je Master (ueber 
 ),
 
 mn as (   -- ein normierter Firmenname und eine Domain je Master (die View bv_firma_same_as ist teuer: einmal auswerten, nicht je Zeile)
-    select f.master_firma_bk, min(nullif(f.name_norm, '')) as name_norm, cast(min(f.domain) as nvarchar(400)) as domain
-    from {{ ref('bv_firma_same_as') }} f
-    where f.master_firma_bk in (select master_firma_bk from je_firma)
-    group by f.master_firma_bk
+    -- Domain: die bei den meisten Quellfirmen des Masters steht, bei Gleichstand die alphabetisch erste
+    select y.master_firma_bk, min(nullif(y.name_norm, '')) as name_norm,
+           cast(max(case when y.rn = 1 then nullif(y.domain, '') end) as nvarchar(400)) as domain
+    from (select x.master_firma_bk, x.name_norm, x.domain,
+                 row_number() over (partition by x.master_firma_bk
+                                    order by case when nullif(x.domain, '') is null then 1 else 0 end, x.haeufigkeit desc, x.domain) as rn
+          from (select f.master_firma_bk, f.name_norm, f.domain,
+                       count(*) over (partition by f.master_firma_bk, f.domain) as haeufigkeit
+                from {{ ref('bv_firma_same_as') }} f
+                where f.master_firma_bk in (select master_firma_bk from je_firma)) x) y
+    group by y.master_firma_bk
 ),
 
 st as (   -- juengster Lead-Status je normiertem Firmennamen

@@ -9,7 +9,7 @@
     Board (Schema steuerung, live): kein_fit, erledigt, beworben, kontaktiert, spaeter bis zur Wiedervorlage und gesperrte Firmen entfallen.
       Ein offener Auftrag gilt trotz Board-Status und Profil-Status; nur gesperrte Firmen bleiben draussen.
     Auftrag offen: erledigt_am leer und kein Urteil seit erstellt_am. auftrag_id, auftrag_hinweis: nur bei offenem Auftrag.
-      Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 006) Verhalten wie bisher (geaendert_am), beide Spalten leer;
+      Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 009) Verhalten wie bisher (geaendert_am), beide Spalten leer;
       nach der Migration ist ein dbt-Lauf noetig.
     datenstand_am: Ladezeit des Marts; ist sie nicht von heute, sind die Daten veraltet.
     Dubletten (gleicher Titel vom gleichen Auftraggeber, innerhalb von 30 Tagen veroeffentlicht) erscheinen nur einmal (die fruehere), siehe lead_gelegenheiten.ist_dublette.
@@ -28,7 +28,7 @@
 #}
 {{ config(materialized='view', tags=['report']) }}
 
-{#- Board-Migration 006: Auftraege mit erstellt_am -#}
+{#- Board-Migration 009: Auftraege mit erstellt_am -#}
 {%- set mit_auftraegen = lead_engine_hat_spalte('ki_auftrag', 'erstellt_am') %}
 
 with ki as (   -- juengstes Urteil je Gelegenheit, live
@@ -48,7 +48,7 @@ auftrag as (   -- im Board angeforderte Neubewertung (je Gelegenheit der juengst
     where x.rn = 1
 )
 {%- else -%}
-auftrag as (   -- vor Board-Migration 006: angeforderte Neubewertung laut geaendert_am
+auftrag as (   -- vor Board-Migration 009: angeforderte Neubewertung laut geaendert_am
     select a.gelegenheit_id, cast(null as bigint) as auftrag_id, cast(null as nvarchar(1000)) as hinweis, max(a.geaendert_am) as angefordert_am
     from {{ source('steuerung', 'ki_auftrag') }} a
     where a.art = 'neu_bewerten' and a.erledigt_am is null{{ lead_engine_standard_profil('a', 'ki_auftrag') }}
