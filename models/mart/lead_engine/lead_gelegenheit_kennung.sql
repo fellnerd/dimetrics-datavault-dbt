@@ -4,10 +4,10 @@
     Zweck: gelegenheit_id = MD5(master_firma_bk|titel_norm). Der Master wechselt von 'n:<name>' oder 'd:<domain>' auf 'd:'/'fn:', sobald eine Firma
            Domain oder Firmenbuchnummer bekommt; das Urteil haengt dann an der alten ID. Die Views lesen die Urteile ueber diese Zuordnung
            (Macro lead_engine_ki_urteile).
-    Ermittlung: je Firma die frueher moeglichen Master ('n:<name>', 'd:<Domain>' gleicher Namen, eigene 'd:<Domain>'), damit und mit titel_norm den
+    Ermittlung: je Firma die frueher moeglichen Master ('n:<name>', 'd:<Domain>': die eigene, sonst die ueber den Namen uebernommene), damit und mit titel_norm den
            alten Schluessel nachrechnen (MD5 ueber nvarchar wie in bv_stelle_cluster). Zeigt eine alte ID auf mehrere heutige, fehlt sie.
     Schluessel: alt_gelegenheit_id (char(32), PK).
-    Laufzeit: Hash Joins sind vorgegeben (0,2 Sekunden); ohne sie rechnet SQL Server die Schluessel verschachtelt neu (ueber 15 Sekunden).
+    Laufzeit: Hash Joins sind vorgegeben (unter 1 Sekunde); ohne sie rechnet SQL Server die Schluessel verschachtelt neu (ueber 15 Sekunden).
     Quellen: landing.lead_engine_ki_bewertung, bv_stelle_cluster, link_stelle_firma, bv_firma_same_as_basis
     Version: 2026-12-25 V1.0 Erste Fassung
 #}
@@ -21,25 +21,36 @@ with alt as (   -- bewertete IDs, die heute kein cluster_key mehr sind
     where c.cluster_key is null
 ),
 
+name_domain as (   -- wie in bv_firma_same_as: diese Domain uebernimmt eine Firma ohne eigene ('name>domain')
+    select name_norm, min(domain) as domain
+    from {{ ref('bv_firma_same_as_basis') }}
+    where domain is not null and name_norm <> ''
+    group by name_norm
+),
+
 kandidat as (   -- moegliche fruehere Master je Firma (union entfernt doppelte)
     select hk_firma, cast('n:' + name_norm as nvarchar(4000)) as kand
     from {{ ref('bv_firma_same_as_basis') }}
     where name_norm <> ''
     union
-    select a.hk_firma, cast('d:' + b.domain as nvarchar(4000))
+    select a.hk_firma, cast('d:' + coalesce(a.domain, nd.domain) as nvarchar(4000))
     from {{ ref('bv_firma_same_as_basis') }} a
-    inner hash join (select distinct name_norm, domain from {{ ref('bv_firma_same_as_basis') }}
-                     where domain is not null and name_norm <> '') b on b.name_norm = a.name_norm
-    union
-    select hk_firma, cast('d:' + domain as nvarchar(4000))
-    from {{ ref('bv_firma_same_as_basis') }}
-    where domain is not null
+    left hash join name_domain nd on nd.name_norm = a.name_norm
+    where coalesce(a.domain, nd.domain) is not null
+),
+
+link_aktuell as (   -- heutige Firma der Stelle, wie in bv_stelle_merkmale
+    select x.hk_stelle, x.hk_firma
+    from (select l.hk_stelle, l.hk_firma,
+                 row_number() over (partition by l.hk_stelle order by l.dss_load_date desc, l.hk_firma) as rn
+          from {{ ref('link_stelle_firma') }} l) x
+    where x.rn = 1
 ),
 
 schluessel as (   -- je heutiger Stelle alle nachgerechneten Schluessel
     select c.cluster_key, convert(char(32), hashbytes('MD5', m.kand + '|' + c.titel_norm), 2) as alt_key
     from {{ ref('bv_stelle_cluster') }} c
-    inner hash join {{ ref('link_stelle_firma') }} l on l.hk_stelle = c.hk_stelle
+    inner hash join link_aktuell l on l.hk_stelle = c.hk_stelle
     inner hash join kandidat m on m.hk_firma = l.hk_firma
     where c.titel_norm <> ''
 ),
