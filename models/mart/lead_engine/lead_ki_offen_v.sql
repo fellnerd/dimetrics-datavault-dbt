@@ -30,7 +30,7 @@ with ki as (   -- juengstes Urteil je Gelegenheit, live
 auftrag as (   -- im Board angeforderte Neubewertung, die noch kein juengeres Urteil hat
     select a.gelegenheit_id, max(a.geaendert_am) as angefordert_am
     from {{ source('steuerung', 'ki_auftrag') }} a
-    where a.art = 'neu_bewerten' and a.erledigt_am is null
+    where a.art = 'neu_bewerten' and a.erledigt_am is null{{ lead_engine_standard_profil('a', 'ki_auftrag') }}
     group by a.gelegenheit_id
 )
 
@@ -60,7 +60,7 @@ from {{ ref('lead_gelegenheiten') }} g
 left join ki on ki.gelegenheit_id = g.gelegenheit_id
 left join {{ ref('lead_firmen') }} f on f.firma_id = g.firma_id
 left join auftrag a on a.gelegenheit_id = g.gelegenheit_id
-left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id
+left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id{{ lead_engine_standard_profil('gs', 'gelegenheit_status') }}
 left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = g.firma_id
 where (   (g.vorscore >= 40 and g.ist_dublette = 0 and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am))
        or (a.angefordert_am is not null and (ki.gelegenheit_id is null or a.angefordert_am > ki.bewertet_am)))

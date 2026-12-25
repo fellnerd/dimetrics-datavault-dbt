@@ -1,6 +1,19 @@
 version: 2
 
 models:
+  - name: bv_profil_treffer
+    description: "Treffer der Profil-Begriffe je Profil und Gelegenheit (Cluster), Regeln wie bv_stelle_thema."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [profil, cluster_key]
+  - name: bv_profil_begriff
+    description: "Such- (art 1) und Ausschlussbegriffe (art 0) der aktiven Suchprofile außer 'data-und-bi', normalisiert wie bv_stelle_text. Ohne steuerung.profil leer."
+    columns:
+      - name: profil
+        data_tests: [not_null]
+      - name: begriff
+        data_tests: [not_null]
   - name: bv_stelle_neu
     description: |
       Neue Leads (virtuelle View): Stellen, die im jüngsten Lauf ihrer Quelle erstmals aufgetaucht sind.

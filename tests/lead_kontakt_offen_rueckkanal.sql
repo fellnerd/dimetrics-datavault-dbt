@@ -10,7 +10,7 @@ join gesperrt g on g.firma_id = o.firma_id
 union all
 select o.firma_id, 'Lead abgelehnt oder erledigt'
 from {{ ref('lead_kontakt_offen_v') }} o
-join {{ source('steuerung', 'gelegenheit_status') }} s on s.gelegenheit_id = o.gelegenheit_id
+join {{ source('steuerung', 'gelegenheit_status') }} s on s.gelegenheit_id = o.gelegenheit_id{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
 where s.status in ('kein_fit', 'erledigt')
 union all
 select o.firma_id, 'in den letzten 30 Tagen durchsucht'

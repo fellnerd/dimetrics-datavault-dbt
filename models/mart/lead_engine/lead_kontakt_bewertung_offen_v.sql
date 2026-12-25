@@ -33,7 +33,7 @@ left join {{ ref('lead_gelegenheiten') }} g on g.gelegenheit_id = k.gelegenheit_
 left join {{ ref('lead_firmen') }} f on f.firma_id = k.firma_id
 left join ki on ki.gelegenheit_id = g.gelegenheit_id
 left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = k.firma_id
-where k.status = 'vorgeschlagen'
+where k.status = 'vorgeschlagen'{{ lead_engine_standard_profil('k', 'kontakt') }}
   and case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end = 0
   and not exists (select 1 from {{ source('steuerung', 'kontakt_bewertung') }} b where b.kontakt_id = k.kontakt_id)
   and not (k.herkunft = 'job' and exists (

@@ -7,6 +7,7 @@
     Version: 2026-11-02 V1.0 Initialversion
     Version: 2026-11-03 Vorfilter auf file_path vor dem JSON-Parsen (ohne neue Daten nur noch Pfad-Scan)
     Version: 2026-12-25 Join auf die Datei ueber source + run_id + file_path (Index statt Vollscan, vorher bis 38 Min.)
+    Version: 2026-12-25 V1.1 profil_ids aus profil_treffer (vorher fest 'ohne-treffer'), fuer Treffer der Suchprofile
 #}
 {{ config(materialized='incremental', incremental_strategy='append', as_columnstore=false) }}
 
@@ -20,7 +21,7 @@ with neu as (   -- erst die neuen Dateien bestimmen (nur Pfade), dann parsen: TO
 
 items as (
     select
-        f.run_id, f.query_id, f.fetched_at, f.file_path,
+        f.run_id, f.query_id, f.fetched_at, f.file_path, f.profil_treffer,
         j.*
     from neu n
     join {{ source('lead_engine', 'lead_engine_datei') }} f on f.source = n.source and f.run_id = n.run_id and f.file_path = n.file_path   -- Quelle und Lauf zuerst: nur so greift der Index (source, run_id)
@@ -47,6 +48,21 @@ queries as (
     select run_id, publication_number,
            string_agg(query_id, ',') within group (order by query_id) as query_ids
     from (select distinct run_id, publication_number, query_id from items) d
+    group by run_id, publication_number
+),
+
+profil_je_datei as (   -- Suchprofile je Datei: profil_treffer ist {"<publication_number>": ["p-...", ...]}; ohne Eintrag 'ohne-treffer' (Standard)
+    select i.run_id, i.publication_number, coalesce(p.[value] collate database_default, 'ohne-treffer') as profil_id
+    from (select distinct run_id, file_path, publication_number, case when isjson(profil_treffer) = 1 then profil_treffer end as profil_treffer from items) i
+    outer apply (select v.[value]
+                 from openjson(i.profil_treffer) t
+                 cross apply openjson(case when t.[type] = 4 then t.[value] end) v
+                 where t.[key] collate database_default = i.publication_number collate database_default) p
+),
+
+profile as (
+    select run_id, publication_number, string_agg(profil_id, ',') within group (order by profil_id) as profil_ids
+    from (select distinct run_id, publication_number, profil_id from profil_je_datei) d
     group by run_id, publication_number
 ),
 
@@ -78,7 +94,8 @@ select
        from (select distinct x.[value] from openjson(r.cpv_json) x) c)                          as cpv,
     coalesce(r.url_deu, r.url_eng)                                                              as url,
     q.query_ids,
-    'ohne-treffer'                                                                              as profil_ids
+    pr.profil_ids                                                                              as profil_ids
 from ranked r
 join queries q on q.run_id = r.run_id and q.publication_number = r.publication_number
+join profile pr on pr.run_id = r.run_id and pr.publication_number = r.publication_number
 where r.rn = 1

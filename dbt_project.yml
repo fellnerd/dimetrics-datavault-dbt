@@ -11,6 +11,7 @@ profile: 'datavault'
 on-run-start:
   - "{{ lead_engine_ki_bewertung_tabelle() }}"
   - "{{ lead_engine_landing_spalten() }}"
+  - "{{ lead_engine_profil_bewertung_tabelle() }}"
 on-run-end:
   - "{{ grant_select_on_views() }}"
 

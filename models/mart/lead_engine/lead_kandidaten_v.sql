@@ -18,6 +18,7 @@ with s as (
     from {{ ref('fakt_stelle_sichtung') }} fs
     where fs.firma_key <> -1
       and fs.profil_id <> 'ohne-treffer'
+      and fs.profil_id not like 'p-%'   -- Treffer anderer Suchprofile zaehlen im Standard nicht
       and fs.datum_key >= convert(int, format(dateadd(day, -60, getdate()), 'yyyyMMdd'))
 ),
 

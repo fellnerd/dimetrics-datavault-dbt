@@ -47,5 +47,5 @@ select
     cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt
 from {{ ref('lead_gelegenheiten') }} t
 left join ki on ki.gelegenheit_id = t.gelegenheit_id
-left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = t.gelegenheit_id
+left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = t.gelegenheit_id{{ lead_engine_standard_profil('gs', 'gelegenheit_status') }}
 left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = t.firma_id

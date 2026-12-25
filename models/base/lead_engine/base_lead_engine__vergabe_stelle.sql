@@ -9,6 +9,7 @@
     Natuerliche Personen: Name, Nummer und Ort des Auftragnehmers werden hier verworfen (firma_bk '-1'), nur das Kennzeichen bleibt. Fehlt das
            Kennzeichen oder ist es unbekannt, zaehlt der Auftragnehmer als natuerliche Person.
     Version: 2026-12-25 V1.0 Initialversion
+    Version: 2026-12-25 V1.1 profil_ids aus profil_treffer (vorher fest 'ohne-treffer'), fuer Treffer der Suchprofile
 #}
 {{ config(materialized='incremental', incremental_strategy='append', as_columnstore=false) }}
 
@@ -22,7 +23,7 @@ with neu as (   -- erst die neuen Dateien bestimmen (nur Pfade), dann parsen: TO
 
 items as (
     select
-        f.run_id, f.query_id, f.fetched_at, f.file_path,
+        f.run_id, f.query_id, f.fetched_at, f.file_path, f.profil_treffer,
         lower(ltrim(rtrim(coalesce(j.art_roh, 'unbekannt')))) as art,
         j.*
     from neu n
@@ -55,6 +56,21 @@ queries as (
     select run_id, vergabe_id, art,
            string_agg(query_id, ',') within group (order by query_id) as query_ids
     from (select distinct run_id, vergabe_id, art, query_id from items) d
+    group by run_id, vergabe_id, art
+),
+
+profil_je_datei as (   -- Suchprofile je Datei: profil_treffer ist {"<vergabe_id>": ["p-...", ...]}; ohne Eintrag 'ohne-treffer' (Standard)
+    select i.run_id, i.vergabe_id, i.art, coalesce(p.[value] collate database_default, 'ohne-treffer') as profil_id
+    from (select distinct run_id, file_path, vergabe_id, art, case when isjson(profil_treffer) = 1 then profil_treffer end as profil_treffer from items) i
+    outer apply (select v.[value]
+                 from openjson(i.profil_treffer) t
+                 cross apply openjson(case when t.[type] = 4 then t.[value] end) v
+                 where t.[key] collate database_default = i.vergabe_id collate database_default) p
+),
+
+profile as (
+    select run_id, vergabe_id, art, string_agg(profil_id, ',') within group (order by profil_id) as profil_ids
+    from (select distinct run_id, vergabe_id, art, profil_id from profil_je_datei) d
     group by run_id, vergabe_id, art
 ),
 
@@ -125,8 +141,9 @@ select
     nullif(substring(ltrim(rtrim(r.ted_nummer)), patindex('%[^0]%', ltrim(rtrim(r.ted_nummer)) + 'x'), 40), '') as ted_nummer,   -- wie TED publication-number, ohne fuehrende Nullen
     r.unterlagen_url, r.url,
     q.query_ids,
-    'ohne-treffer'                                                                as profil_ids
+    pr.profil_ids                                                                as profil_ids
 from ranked r
 join nehmer_eindeutig e on e.run_id = r.run_id and e.vergabe_id = r.vergabe_id and e.art = r.art and e.rn = 1
 join queries q on q.run_id = r.run_id and q.vergabe_id = r.vergabe_id and q.art = r.art
+join profile pr on pr.run_id = r.run_id and pr.vergabe_id = r.vergabe_id and pr.art = r.art
 where r.rn = 1
