@@ -1,4 +1,4 @@
-{#- Gesperrte Firmen, abgelehnte Leads und frisch durchsuchte Firmen duerfen nicht in den Arbeitslisten der Kontakt-Jobs stehen. -#}
+{#- Gesperrte Firmen, abgelehnte Leads, frisch durchsuchte Firmen und Job-Kontakte von der Merkliste duerfen nicht in den Arbeitslisten der Kontakt-Jobs stehen. -#}
 with gesperrt as (
     select firma_id
     from {{ source('steuerung', 'firma_status') }}
@@ -21,3 +21,9 @@ union all
 select o.kontakt_id, 'Kontakt bei gesperrter Firma'
 from {{ ref('lead_kontakt_bewertung_offen_v') }} o
 join gesperrt g on g.firma_id = o.firma_id
+union all
+select o.kontakt_id, 'Job-Kontakt von der Merkliste'
+from {{ ref('lead_kontakt_bewertung_offen_v') }} o
+join {{ source('steuerung', 'kontakt') }} k on cast(k.kontakt_id as varchar(20)) = o.kontakt_id and k.herkunft = 'job'
+join {{ source('steuerung', 'kontakt_ausschluss') }} a
+  on a.firma_id = k.firma_id and a.profil_hash = hashbytes('SHA2_256', cast(lower(k.linkedin_url) as nvarchar(500)))

@@ -22,7 +22,9 @@ sources:
       - name: kontakt_bewertung
         description: Urteil des Bewertungs-Jobs je Ansprechperson (nur Einfuegen, es gilt die juengste Zeile). Verschwindet mit dem Kontakt.
       - name: kontakt_suche
-        description: Eine Zeile je Suchlauf und Firma mit der Anzahl gefundener Personen (keine Personendaten)
+        description: Eine Zeile je Suchlauf und Firma mit der Anzahl gefundener Personen (keine Personendaten), hinweis = Beobachtung zur Firma ohne Namen
+      - name: kontakt_ausschluss
+        description: Merkliste gegen Wiederkehrer je Firma, nur der SHA2-256-Hash der kleingeschriebenen Profil-Adresse (keine Namen)
 
   - name: lead_engine
     description: Landing-Tabellen des Lead-Engine-Collectors (per dlt aus dem Storage Account geladen, scripts/lead_engine/load_landing.py)

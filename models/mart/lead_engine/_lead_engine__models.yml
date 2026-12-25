@@ -474,7 +474,8 @@ models:
   - name: lead_kontakt_bewertung_offen_v
     description: |
       Arbeitsliste für die Bewertung der Ansprechpersonen: 1 Zeile je Kontakt ohne Bewertung mit Status 'vorgeschlagen' bei nicht gesperrter
-      Firma, gleich ob vom Job oder von Hand angelegt, mit dem Kontext des Leads. Blättern über kontakt_id.
+      Firma, gleich ob vom Job oder von Hand angelegt, mit dem Kontext des Leads. Ohne Job-Kontakte, deren Profil bei der Firma auf der
+      Merkliste steht. Blättern über kontakt_id.
     columns:
       - name: kontakt_id
         description: "Schlüssel der Ansprechperson (Text). Beim Einfügen der KontaktBewertung übernehmen."
@@ -490,11 +491,15 @@ models:
         description: "Fundstelle. Ungeprüfte Adresse aus dem Web."
       - name: beleg
         description: "Woran die Rolle erkannt wurde."
+      - name: beleg_stand
+        description: "Alter des Belegs laut Suchjob: JJJJ-MM, JJJJ oder unbekannt. Leer bei von Hand angelegten Kontakten ohne Angabe."
+      - name: standort
+        description: "Arbeitsort der Person laut Fundstelle. Leer, wenn unbekannt."
       - name: firma_id
         description: "Schlüssel der Firma."
         data_tests: [not_null]
       - name: firma_name
-        description: "Name der Firma. Leer, wenn die Firma nicht mehr im 30-Tage-Fenster ist."
+        description: "Name der Firma. Ist sie nicht mehr im 30-Tage-Fenster, der beim Kontakt gespeicherte Name; selten leer."
       - name: gelegenheit_id
         description: "Gelegenheit, zu der gesucht wurde. Bei von Hand angelegten Kontakten oft leer."
       - name: titel
