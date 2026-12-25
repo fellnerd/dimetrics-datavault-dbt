@@ -50,7 +50,7 @@ Details: `collector/LANDING.md` im Repo `lead-engine`.
 | Thema | 0–35 | je Thema der stärkste Begriff, Titel zählt doppelt (`titel_faktor`), Summe gedeckelt (`deckel`). Ohne Kernthema (Datenplattform, BI und Reporting, KI, Controlling) im Titel höchstens 20 (auch bei A3: eine Regel, die zwei Daten-Begriffe im Text wie einen Titeltreffer zählt, hob am 25.12.2026 weder bei 162 TED- noch bei 63 Vergabe-Ausschreibungen eine an und wurde verworfen). Negativ-Begriffe zählen nur im Titel |
 | Typ | 0–25 | siehe Lead-Typen |
 | Region | 0–20 | Kärnten 20, remote 20, Steiermark/Salzburg/Osttirol 15, Oberösterreich/Nordtirol 8, Wien/NÖ/Burgenland/Vorarlberg 6 (+4 bei hybrid), DACH 3, unbekannt 5 |
-| Frische | 0–15 | nach Veröffentlichung: bis 3 Tage 15, bis 7 Tage 12, bis 14 Tage 8, bis 30 Tage 4, älter 0. A3 mit Abgabefrist: noch mindestens 7 Tage offen mindestens 8, darunter 4 |
+| Frische | 0–15 | nach Veröffentlichung: bis 3 Tage 15, bis 7 Tage 12, bis 14 Tage 8, bis 30 Tage 4, älter 0. Ausschreibungen mit Abgabefrist: abgelaufen 0; offen mindestens 15 (ab 14 Tagen Restzeit), 12 (ab 7) bzw. 8 |
 | Passung | 0–5 | Stundensatz ab 60 € oder Budget genannt 3, Firmengröße 20–500 2 |
 | Bonus | bis +15 | +5 lange offen (> 45 Tage) oder neu ausgeschrieben, +5 höchstens 3 Reaktionen, +5 zweite relevante Gelegenheit derselben Firma in 60 Tagen |
 | Abzug | bis −25 | −10 Konzern oder Konzerntochter, −15 Negativbegriff im Titel |

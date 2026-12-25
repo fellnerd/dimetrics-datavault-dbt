@@ -12,8 +12,6 @@
          stehen vor dem Text. Kein Ersatz-Ort ueber die Firma: sie ist meist der Vermittler, ihr Sitz sagt nichts ueber den Einsatzort.
     vergabe: vergabe_art 'ausschreibung' wie TED (Auftraggeber als firma_name, Vertragsart 'projekt'); 'zuschlag': Firma = Auftragnehmer (Link), Titel mit Vorsatz
          "Zuschlag: ", der Text nennt Auftragnehmer, Auftraggeber, Wert und Laufzeit vor der Beschreibung; 'vorinformation' ohne weitere Ableitung.
-    Titel von Ausschreibungen (TED, vergabe) ohne den Vorsatz "<Laender> – <CPV-Bezeichnung> – " (Macro lead_engine_ausschreibung_titel); der Satellit behaelt das Original.
-    frist_roh: Abgabefrist der Ausschreibung (TED, vergabe), sonst NULL.
     TED: Auftraggeber (buyer_name) als firma_name, kein Firmen-Link; Vertragsart 'projekt'.
     Ort: hat eine Stelle weder Ort noch PLZ noch Region (und ist nicht remote), dient der Sitz der Firma laut Firmenbuch-Auszug (PLZ, Ort)
          als Ersatz. Kette: Ort der Stelle -> PLZ/Ort aus dem Impressum der Firma (ort_quelle 'impressum') -> Sitz laut Firmenbuch
@@ -23,12 +21,16 @@
          ein bekannter Ort oder ein Bundesland (ref_lead_engine__ort_name, ohne landesweite Angaben) setzt ort (ort_quelle 'einsatzort_text', volle Regionspunkte).
          Wird nichts erkannt, bleibt das Feld "Ort" der Seite.
     Nicht enthalten (Phase B): Website-Detailtexte, Lead-Status.
+    Titel: titel_roh wie von der Quelle (Grundlage des Cluster-Schluessels, damit gelegenheit_id stabil bleibt); titel bei Website-Stellen ohne angeklebte Zusaetze,
+           bei Ausschreibungen (TED, vergabe) ohne den Vorsatz "<Laender> – <CPV-Bezeichnung> – " (Macro lead_engine_ausschreibung_titel).
+    frist: Abgabefrist der Ausschreibung (TED, vergabe), sonst NULL.
     Materialisierung: Tabelle statt View (Business Vault sonst virtuell): die Berechnung (viele Satelliten, Textnormalisierung) wird von
     bv_stelle_thema, bv_stelle_cluster und bv_gelegenheit_score mehrfach gebraucht und waere als View je Abfrage zu teuer.
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
     Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
-    Version: 2026-12-25 V1.4 Quellen freelancermap und vergabe, Land beim Ortsabgleich, TED-Titel ohne CPV-Vorsatz, frist_roh
+    Version: 2026-12-25 V1.5 Quellen freelancermap und vergabe, Land beim Ortsabgleich; Titelbereinigung der Ausschreibungen und frist zusammengefuehrt, vergabe_art
+    Version: 2026-12-25 V1.4 Website-Titel von angeklebten Zusaetzen getrennt (titel_roh bleibt), neue Spalte frist
     Version: 2026-11-03 V1.1 Ortskette (Impressum-PLZ), Ortsnamen-Normalisierung und Alias-Seed (lead_engine_ort_alias)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
@@ -102,9 +104,8 @@ basis as (
     select
         h.hk_stelle, h.collision_code as quelle, h.stelle_bk,
         coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel,
-                 {{ lead_engine_ausschreibung_titel('te.titel') }},
-                 case when vg.art = 'zuschlag' then concat('Zuschlag: ', coalesce(vg.titel, 'ohne Titel'))
-                      else {{ lead_engine_ausschreibung_titel('vg.titel') }} end)               as titel,
+                 te.titel,
+                 case when vg.art = 'zuschlag' then concat('Zuschlag: ', coalesce(vg.titel, 'ohne Titel')) else vg.titel end) as titel,
         coalesce(k.link, t.url, w.url, fl.url, az.url, te.url, fm.url, vg.url, vg.unterlagen_url)                        as url,
         case when kd.beschreibung is not null and kd.beschreibung <> '' then kd.beschreibung
              when td.description is not null and td.description <> ''  then td.description
@@ -148,7 +149,8 @@ basis as (
         case when fd.norm_budget_einheit = 'stunde' then fd.norm_budget_min end         as stundensatz_min,
         fd.norm_reaktionen                                                              as reaktionen,
         s.aus_projektarbeit, s.aus_projekte_suche, coalesce(te.buyer_name, vg.auftraggeber) as buyer_name,
-        coalesce(te.deadline_date, case when vg.art = 'ausschreibung' then vg.abgabefrist end) as frist_roh, vg.art as vergabe_art,
+        coalesce(try_cast(te.deadline_date as date), case when vg.art = 'ausschreibung' then vg.abgabefrist end) as frist,
+        vg.art as vergabe_art,
         la.hk_firma
     from {{ ref('hub_stelle') }} h
     left join sicht s on s.hk_stelle = h.hk_stelle
@@ -234,7 +236,7 @@ basis2 as (   -- Einsatzort aus dem Text hat Vorrang vor dem Feld "Ort" der Seit
            case when e.name_norm is not null then 'einsatzort_text' else b.ort_quelle end as ort_quelle,
            b.location_area,
            case when e.name_norm is not null then null else b.plz_roh end as plz_roh,
-           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist_roh, b.vergabe_art, b.hk_firma
+           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist, b.vergabe_art, b.hk_firma
     from basis b
     left join einsatz e on e.hk_stelle = b.hk_stelle
 ),
@@ -300,7 +302,18 @@ abschluss as (   -- Groessenklasse des juengsten Jahresabschlusses je Master-Fir
 )
 
 select
-    r.hk_stelle, r.quelle, r.stelle_bk, r.titel, r.url, r.text, r.text_quelle,
+    r.hk_stelle, r.quelle, r.stelle_bk,
+    r.titel                                                                             as titel_roh,
+    -- Website-Titel: nach dem Geschlechtszusatz angeklebte Ortsangaben/Beschaeftigungsart abschneiden ("Trainer (m/f/d)AnifFull-time")
+    case when r.quelle = 'website'
+         then left(tb.t, coalesce((select min(v.x)
+                                   from (values (nullif(patindex(N'%/[dxfmw])[A-ZÄÖÜ]%', tb.t collate Latin1_General_BIN2), 0) + 2),
+                                                (nullif(patindex(N'%genders)[A-ZÄÖÜ]%', tb.t collate Latin1_General_BIN2), 0) + 7),
+                                                (nullif(patindex(N'%gender)[A-ZÄÖÜ]%', tb.t collate Latin1_General_BIN2), 0) + 6)) v(x)), len(tb.t)))
+         when r.quelle = 'ted' or (r.quelle = 'vergabe' and r.vergabe_art <> 'zuschlag')
+         then {{ lead_engine_ausschreibung_titel('r.titel') }}
+         else r.titel end                                                               as titel,
+    r.url, r.text, r.text_quelle,
     coalesce(r.veroeffentlicht_roh, r.erste_sichtung)                                   as veroeffentlicht_am,
     case when r.veroeffentlicht_roh is null then 1 else 0 end                           as datum_geschaetzt,
     r.erste_sichtung, r.letzte_sichtung,
@@ -336,8 +349,10 @@ select
     fa.mitarbeiter, ab.groessenklasse_code, fa.branche, fa.technologien, fa.konzern_hinweis, fa.fremde_jobdomain,
     r.budget_text, r.stundensatz_min, r.reaktionen,
     r.aus_projektarbeit, r.aus_projekte_suche,
-    r.frist_roh, r.vergabe_art
+    r.frist, r.vergabe_art
 from region r
+cross apply (select case when r.quelle = 'website' and r.titel like N'Bildrechte:%Adobe Stock%'
+                         then substring(r.titel, charindex(N'Adobe Stock', r.titel) + 11, 2000) else r.titel end as t) tb
 left join firma fm on fm.hk_firma = r.hk_firma
 left join firma_attr fa on fa.hk_firma = r.hk_firma
 left join abschluss ab on ab.master_firma_bk = fm.master_firma_bk

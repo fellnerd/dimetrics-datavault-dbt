@@ -151,12 +151,12 @@ models:
               arguments:
                 values: ['A1', 'A2', 'A3', 'B1', 'B2', 'C']
       - name: vorscore
-        description: "Vorbewertung, Skala höchstens 100 (Summe der Bausteine p_thema bis p_abzug, nach oben bei 100 gekappt – die Summe der p_*-Spalten kann darüber liegen; kann durch Abzüge unter 0 fallen, Minimum -60). Ab ca. 55 für die Tagesliste interessant (A ab 55, B ab 60, C ab 50)."
+        description: "Vorbewertung, Skala höchstens 100 (Summe der Bausteine p_thema bis p_abzug, nach oben bei 100 gekappt – die Summe der p_*-Spalten kann darüber liegen; kann durch Abzüge unter 0 fallen, Minimum -100). Ab ca. 55 für die Tagesliste interessant (A ab 55, B ab 60, C ab 50)."
         data_tests:
           - not_null
           - dbt_utils.accepted_range:
               arguments:
-                min_value: -60
+                min_value: -100
                 max_value: 100
       - name: p_thema
         description: "Baustein Thema, 0–35: Passung zu den Kernthemen (Datenplattform, BI und Reporting, KI, Controlling); Treffer im Titel zählen doppelt. Ohne Kernthema im Titel höchstens 20."
@@ -165,13 +165,13 @@ models:
       - name: p_region
         description: "Baustein Region, 0–20 (Kärnten und remote 20, Steiermark/Salzburg/Osttirol 15, übrige Bundesländer 6–8, DACH 3, unbekannt 5; hybrid +4 bei unter 10). 0 ohne Kernthema im Titel."
       - name: p_frische
-        description: "Baustein Frische, 0–15: bis 3 Tage nach Veröffentlichung 15, bis 7 Tage 12, bis 14 Tage 8, bis 30 Tage 4, älter 0. Ausschreibungen (A3) mit bekannter Abgabefrist: noch mindestens 7 Tage offen mindestens 8, weniger als 7 Tage 4."
+        description: "Baustein Frische, 0–15: bis 3 Tage nach Veröffentlichung 15, bis 7 Tage 12, bis 14 Tage 8, bis 30 Tage 4, älter 0. Ausschreibungen mit Abgabefrist: nach Ablauf 0, solange offen mindestens 15 (ab 14 Tagen Restzeit), 12 (ab 7 Tagen) bzw. 8."
       - name: p_passung
         description: "Baustein Passung, 0–5: Stundensatz ab 60 EUR oder Budget genannt (+3), Firmengröße 20–500 Mitarbeiter oder Größenklasse klein/mittel laut Jahresabschluss (+2)."
       - name: p_bonus
         description: "Baustein Bonus, bis +15: lange offen (über 45 Tage) oder neu ausgeschrieben +5, höchstens 3 Reaktionen (freelancer.at) +5, zweite relevante Gelegenheit derselben Firma in 60 Tagen +5."
       - name: p_abzug
-        description: "Baustein Abzug, bis -25: Konzern oder Konzerntochter -10, Negativbegriff im Titel -15."
+        description: "Baustein Abzug (Summe): Konzern oder Konzerntochter -10 (bei B1/B2 zusätzlich -5), Negativbegriff im Titel -15, fremdes System als Schwerpunkt -25, fremde Rolle im Titel -15, Einsteiger/Studierende -15, Personalvermittlung (B1/B2/C) -15. Punkte aus ref_lead_engine__gewicht."
       - name: begruendung_kurz
         description: "Kurze Begründung der Bewertung in einer Zeile (Themen-Treffer, Region, Alter, Abgabefrist, Reaktionen, Konzern, Negativbegriff)."
       - name: themen
@@ -378,7 +378,7 @@ models:
       - name: p_bonus
         description: "Baustein Bonus bis +15."
       - name: p_abzug
-        description: "Baustein Abzug bis -25."
+        description: "Baustein Abzug (Summe aller Abzüge, siehe lead_gelegenheiten_v)."
       - name: groesse
         description: "Größenklasse nach Mitarbeitern: 'unter 20', '20-500', '501-2500', 'ueber 2500'. Leer, wenn unbekannt."
       - name: ist_konzern

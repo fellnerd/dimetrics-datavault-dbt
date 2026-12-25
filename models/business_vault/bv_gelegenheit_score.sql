@@ -8,16 +8,15 @@
     ist_konzern: Mitarbeiter > Schwelle, Konzernhinweis oder fremde Jobdomain aus dem Impressum.
     Ausgeschlossen (bleibt mit Kennzeichen in der Tabelle): Festanstellung ueber Vermittler, Sperrliste, Lead-Status, abgelaufene Ausschreibungen (Abgabefrist
                 vor heute), Vorinformationen, Zuschlaege ohne Firma als Auftragnehmer oder mit Veroeffentlichung vor mehr als 30 Tagen.
-    Frische bei A3 mit bekannter Abgabefrist: Bei einer Ausschreibung zaehlt, ob ein Angebot noch zu schaffen ist, nicht das Alter der Bekanntmachung (Angebotsfristen laufen
-                oft 30 Tage und laenger). Noch mindestens 7 Tage offen: Stufe nach Veroeffentlichung, mindestens 'bis_14_tage'. Weniger als 7 Tage (0-6): nur noch
-                'bis_30_tage', weil ein Angebot (Eignungsnachweise, Konzept, Preis) in der Zeit kaum fertig wird. Ohne Frist und fuer alle anderen Lead-Typen:
-                nur das Alter der Veroeffentlichung, wie bisher.
+    Frische bei Ausschreibungen mit bekannter Abgabefrist (frist_am des Clusters): abgelaufen 0; offen zaehlt der hoehere Wert aus Alter der Veroeffentlichung und
+                Restlaufzeit (ab 14 Tagen wie 'bis_3_tage', ab 7 wie 'bis_7_tage', sonst 'bis_14_tage'). Alle anderen: nur das Alter der Veroeffentlichung.
     Typ- und Region-Punkte gibt es nur, wenn ein Kernthema (Datenplattform, BI und Reporting, KI, Controlling) im Titel trifft; ein
     Negativbegriff im Titel nimmt sie ebenfalls (zusaetzlich zum Abzug).
     Passung Firmengroesse: 20-500 Mitarbeiter oder Groessenklasse klein/mittel (Jahresabschluss, Firmenbuch); Konzern/gross bleibt neutral (nur der Konzern-Abzug).
     Hybrid-Bonus: wenn hybrid und die Region unter 10 Punkten liegt (Gewichte-Blatt).
-    Bausteine: p_thema (0-35), p_typ, p_region (0-20; bei Ersatz-Ort (ort_quelle impressum, firmenbuch_sitz) halbiert), p_frische (0-15), p_passung (0-5), p_bonus (bis +15), p_abzug (Konzern, Negativbegriff, Personalvermittlung, Einsteiger-Titel, Fremdsystem); vorscore = Summe, bei KI ohne Datenbezug gedeckelt (parameter ki_ohne_daten_max).
-    Version: 2026-12-25 V1.3 Frische bei A3 an die Abgabefrist gekoppelt, abgelaufene Ausschreibungen, Vorinformationen und alte Zuschlaege ausgeschlossen
+    Bausteine: p_thema (0-35), p_typ, p_region (0-20; bei Ersatz-Ort (ort_quelle impressum, firmenbuch_sitz) halbiert), p_frische (0-15), p_passung (0-5), p_bonus (bis +15), p_abzug (Konzern, Negativbegriff, Personalvermittlung, Einsteiger-Titel, Fremdsystem, fremde Rolle); vorscore = Summe, bei KI ohne Datenbezug gedeckelt (parameter ki_ohne_daten_max).
+    Version: 2026-12-25 V1.4 Quellen freelancermap und vergabe: Lead-Typen, Vorinformationen, alte Zuschlaege und abgelaufene Ausschreibungen ausgeschlossen
+    Version: 2026-12-25 V1.3 Abzug fremde Rolle; Frische bei Ausschreibungen nach Abgabefrist
     Version: 2026-11-06 V1.2 Vorscore bei 100 gekappt
     Version: 2026-11-04 V1.1 Abzuege Personalvermittlung/Einsteiger/Fremdsystem, Deckel fuer KI ohne Datenbezug (Befund KI-Lauf ki-20261104T0532)
     Materialisierung: Tabelle (statt View): lead_gelegenheiten_v und lead_firmen_v lesen sie mehrfach, als View waere jede Abfrage zu teuer.
@@ -40,6 +39,10 @@ with par as (   -- skalare Parameter aus den Gewichten
         max(case when bereich = 'abzug'   and schluessel = 'personalvermittlung'   then punkte end) as a_vermittler,
         max(case when bereich = 'abzug'   and schluessel = 'einsteiger_im_titel'   then punkte end) as a_einsteiger,
         max(case when bereich = 'abzug'   and schluessel = 'fremdsystem'           then punkte end) as a_fremd,
+        max(case when bereich = 'abzug'   and schluessel = 'rolle_fremd'           then punkte end) as a_rolle,
+        max(case when bereich = 'frische' and schluessel = 'bis_3_tage'            then punkte end) as f_hoch,
+        max(case when bereich = 'frische' and schluessel = 'bis_7_tage'            then punkte end) as f_mittel,
+        max(case when bereich = 'frische' and schluessel = 'bis_14_tage'           then punkte end) as f_knapp,
         max(case when bereich = 'parameter' and schluessel = 'ki_ohne_daten_max'   then punkte end) as s_ki_max,
         max(case when bereich = 'parameter' and schluessel = 'lange_offen_tage'   then punkte end) as s_lange_offen,
         max(case when bereich = 'parameter' and schluessel = 'konzern_mitarbeiter' then punkte end) as s_konzern,
@@ -71,16 +74,16 @@ punkte as (
                           + case when b.ist_hybrid = 1 and coalesce((select g.punkte from {{ ref('ref_lead_engine__gewicht') }} g where g.bereich = 'region' and g.schluessel = b.region_gruppe), 0) < 10 then p.r_hybrid else 0 end)
                           / case when b.ort_quelle in ('impressum', 'firmenbuch_sitz') then 2 else 1 end   -- Ersatz-Ort (Impressum, Firmenbuch-Sitz): halbe Regionspunkte
                 end as int) as p_region,
-           cast(coalesce((select g.punkte from {{ ref('ref_lead_engine__gewicht') }} g where g.bereich = 'frische' and g.schluessel =
-                    case when b.lead_typ = 'A3' and b.frist_am is not null then   -- Abgabefrist zaehlt mit (siehe Kopf)
-                              case when datediff(day, cast(getdate() as date), b.frist_am) < 7 then 'bis_30_tage'
-                                   when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
-                                   when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 7 then 'bis_7_tage'
-                                   else 'bis_14_tage' end
-                         when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
+           -- Frische; Ausschreibungen mit Abgabefrist: abgelaufen 0, offen mindestens nach Restlaufzeit (ab 14 Tagen wie 'bis_3_tage', ab 7 wie 'bis_7_tage', sonst 'bis_14_tage')
+           cast(case when b.frist_am < cast(getdate() as date) then 0
+                     else (select max(v.x) from (values (coalesce((select g.punkte from {{ ref('ref_lead_engine__gewicht') }} g where g.bereich = 'frische' and g.schluessel =
+                    case when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 7 then 'bis_7_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 14 then 'bis_14_tage'
-                         when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 30 then 'bis_30_tage' else 'aelter' end), 0) as int) as p_frische,
+                         when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 30 then 'bis_30_tage' else 'aelter' end), 0)),
+                                  (case when datediff(day, cast(getdate() as date), b.frist_am) >= 14 then p.f_hoch
+                                        when datediff(day, cast(getdate() as date), b.frist_am) >= 7 then p.f_mittel
+                                        when b.frist_am is not null then p.f_knapp end)) v(x)) end as int) as p_frische,
            cast(case when b.stundensatz_min >= 60 or b.budget_text is not null then p.p_stundensatz else 0 end
               + case when b.mitarbeiter between 20 and 500 or b.groessenklasse_code in ('K', 'M') then p.p_groesse else 0 end as int) as p_passung,
            cast(case when b.tage_online > p.s_lange_offen or b.ist_reposted = 1 then p.b_lange_offen else 0 end
@@ -90,7 +93,8 @@ punkte as (
               + case when b.negativ_titel = 1 then p.a_negativ else 0 end
               + case when b.ist_personalvermittlung = 1 and b.lead_typ in ('B1', 'B2', 'C') then p.a_vermittler else 0 end
               + case when b.einsteiger_titel = 1 and b.negativ_titel = 0 then p.a_einsteiger else 0 end   -- praktikum/lehrling stehen schon als Negativbegriff
-              + case when b.fremdsystem = 1 then p.a_fremd else 0 end as int) as p_abzug,
+              + case when b.fremdsystem = 1 then p.a_fremd else 0 end
+              + case when b.rolle_fremd = 1 then p.a_rolle else 0 end as int) as p_abzug,
            p.s_ki_max as ki_max,
            cast(case when b.mitarbeiter > p.s_konzern or b.konzern_hinweis is not null or b.fremde_jobdomain is not null then 1 else 0 end as int) as ist_konzern
     from basis b
@@ -133,7 +137,7 @@ select
          then cast(ki_max as int)
          when p_thema + coalesce(p_typ, 0) + p_region + p_frische + p_passung + p_bonus + p_abzug > 100 then 100
          else p_thema + coalesce(p_typ, 0) + p_region + p_frische + p_passung + p_bonus + p_abzug end as vorscore,
-    themen, kern_im_titel, negativ_titel, ist_konzern, ist_personalvermittlung, einsteiger_titel, fremdsystem, ki_ohne_daten, daten_signal,
+    themen, kern_im_titel, negativ_titel, ist_konzern, ist_personalvermittlung, einsteiger_titel, fremdsystem, rolle_fremd, ki_ohne_daten, daten_signal,
     concat_ws(' · ',
         case when p_thema > 0 then 'Thema: ' + coalesce(left(themen, 120), '') end,
         case when ist_remote = 1 then 'remote' else coalesce(nullif(region_gruppe, 'unbekannt'), 'Region unbekannt') end,
@@ -146,6 +150,7 @@ select
         case when ist_personalvermittlung = 1 and lead_typ in ('B1', 'B2', 'C') then 'Personalvermittlung' end,
         case when einsteiger_titel = 1 and negativ_titel = 0 then 'Einsteiger-Titel' end,
         case when fremdsystem = 1 then 'Fremdsystem' end,
+        case when rolle_fremd = 1 then 'Fremde Rolle' end,
         case when ki_ohne_daten = 1 then 'KI ohne Datenbezug (Vorscore gedeckelt)' end) as begruendung_kurz,
     titel, text, text_quelle, url, veroeffentlicht_am, datum_geschaetzt, erste_sichtung, letzte_sichtung, tage_online,
     vertragsart, ist_remote, ist_hybrid, ort, ort_quelle, bundesland, land, region_gruppe, plz,

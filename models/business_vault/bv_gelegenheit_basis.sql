@@ -16,7 +16,12 @@
     Daten-Signal: Treffer im Titel (Thema Datenplattform oder BI und Reporting, oder Microsoft-Stack-Begriff aus ms_signal) oder mindestens zwei verschiedene
     solche Begriffe im Text (ein einzelnes Wort wie "reporting" in einem Vertriebstext zaehlt nicht).
     Personalvermittlung: Firmenname oder Textmuster aus dem Seed (Regeln vermittler_firma, vermittler_text) oder TheirStack-Kennzeichen ist_vermittler.
-    Fremdsystem: Begriff der Regel fremd_system im Titel, oder mindestens zwei verschiedene im Text ohne Microsoft-Stack-Begriff.
+    Fremdsystem: Begriff der Regeln fremd_system/fremd_titel im Titel, oder mindestens 3 Nennungen aus fremd_system und mehr als Microsoft-Stack-Nennungen
+    (jeweils nicht, wenn der Titel den Microsoft-Stack nennt), oder mindestens zwei verschiedene fremd_system-Begriffe ohne jede Microsoft-Nennung.
+    "Azure Databricks" zaehlt als Databricks, nicht als Azure.
+    Rolle fremd: Regel rolle_fremd im Titel ohne Microsoft-Stack und ohne Begriff aus rolle_ausnahme.
+    Ausschreibungen (TED): Kernthema auch ohne Titeltreffer ab 2 verschiedenen Daten-/BI-/Stack-Begriffen.
+    Version: 2026-12-25 V1.4 Fremd-System nach Schwerpunkt, neue Merkmale rolle_fremd, Kernthema bei TED auch aus dem Text
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
 
@@ -40,10 +45,10 @@ with par as (   -- skalare Parameter aus den Gewichten
 ),
 
 frist as (   -- Abgabefrist je Cluster, nur Ausschreibungen haben eine
-    select c.cluster_key, max(m.frist_roh) as frist_am
+    select c.cluster_key, max(m.frist) as frist_am
     from {{ ref('bv_stelle_cluster') }} c
     join {{ ref('bv_stelle_merkmale') }} m on m.hk_stelle = c.hk_stelle
-    where m.frist_roh is not null
+    where m.frist is not null
     group by c.cluster_key
 ),
 
@@ -91,9 +96,15 @@ regel as (
 
 regel_treffer as (   -- Seed-Begriffe gegen Titel, Text und Firmenname des Repraesentanten (normalisierte Texte aus bv_stelle_text)
     select r.cluster_key, g.regel, g.b,
-           g.treffer_titel, g.treffer_text, g.treffer_firma
+           g.treffer_titel, g.treffer_text, g.treffer_firma,
+           -- Fremd-System gegen Microsoft-Stack: Nennungen zaehlen ("Azure Databricks" ist Databricks, nicht Azure)
+           case when g.regel in ('fremd_system', 'ms_signal') and charindex(' ' + g.b + ' ', d.alles) > 0
+                then (datalength(d.alles) - datalength(replace(d.alles, ' ' + g.b + ' ', '  '))) / (2 * len(g.b)) else 0 end as anzahl,
+           case when g.regel = 'ms_signal' and charindex(' ' + g.b + ' ', d.titel) > 0 then 1 else 0 end as ms_im_titel
     from rep r
     join {{ ref('bv_stelle_text') }} t on t.hk_stelle = r.hk_stelle
+    cross apply (select replace(t.titel_n, ' azure databricks ', ' databricks ') as titel,
+                        replace(t.titel_n + t.text_n, ' azure databricks ', ' databricks ') as alles) d
     cross apply (select g1.regel, g1.b,
                         case g1.modus when 'wort' then case when charindex(' ' + g1.b + ' ', t.titel_n) > 0 then 1 else 0 end
                                       when 'prefix' then case when charindex(' ' + g1.b, t.titel_n) > 0 then 1 else 0 end
@@ -109,10 +120,13 @@ regel_treffer as (   -- Seed-Begriffe gegen Titel, Text und Firmenname des Repra
 regel_flag as (
     select cluster_key,
            max(case when regel = 'titel_abschlag'   and treffer_titel = 1 then 1 else 0 end) as einsteiger_titel,
-           max(case when regel = 'fremd_system'     and treffer_titel = 1 then 1 else 0 end) as fremd_titel,
+           max(case when regel in ('fremd_system', 'fremd_titel') and treffer_titel = 1 then 1 else 0 end) as fremd_titel,
+           sum(case when regel = 'fremd_system' then anzahl else 0 end)                      as fremd_nennungen,
+           sum(case when regel = 'ms_signal' then anzahl else 0 end)                         as ms_nennungen,
+           max(ms_im_titel)                                                                  as ms_titel_stack,
+           max(case when regel = 'rolle_fremd'      and treffer_titel = 1 then 1 else 0 end) as rolle_titel,
+           max(case when regel = 'rolle_ausnahme'   and treffer_titel = 1 then 1 else 0 end) as rolle_ausnahme,
            count(distinct case when regel = 'fremd_system' and treffer_text = 1 then b end)  as fremd_text_anzahl,
-           max(case when regel = 'ms_signal'        and treffer_text = 1 then 1 else 0 end) as ms_signal,
-           max(case when regel = 'ms_signal'        and treffer_titel = 1 then 1 else 0 end) as ms_titel,
            max(case when regel = 'vermittler_firma' and treffer_firma = 1 then 1 else 0 end) as vermittler_name,
            max(case when regel = 'vermittler_text'  and treffer_text = 1 then 1 else 0 end) as vermittler_text
     from regel_treffer
@@ -139,13 +153,19 @@ basis as (
            coalesce(ts.roh, 0) as thema_roh, ts.themen,
            -- Kernthema im Titel: Daten/BI/KI immer; Controlling nur mit Daten-/Reporting-Signal (reine Controlling-Stellen zaehlen nicht wie BI)
            case when coalesce(ts.kern_titel_daten_ki, 0) = 1
-                  or (coalesce(ts.kern_titel_controlling, 0) = 1 and (coalesce(ds.im_titel, 0) = 1 or coalesce(ds.anzahl, 0) >= (select s_ctrl_begriffe from par))) then 1 else 0 end as kern_im_titel,
+                  or (coalesce(ts.kern_titel_controlling, 0) = 1 and (coalesce(ds.im_titel, 0) = 1 or coalesce(ds.anzahl, 0) >= (select s_ctrl_begriffe from par)))
+                  -- Ausschreibungen: der Titel ist oft nur eine Sammelbezeichnung, zwei Daten-/BI-/Stack-Begriffe im Text reichen
+                  or (r.quelle = 'ted' and coalesce(ds.anzahl, 0) >= 2) then 1 else 0 end as kern_im_titel,
            cast(case when coalesce(ds.im_titel, 0) = 1 or coalesce(ds.anzahl, 0) >= 2 then 1 else 0 end as int) as daten_signal,
            cast(coalesce(ds.im_titel, 0) as int) as daten_titel, cast(coalesce(ds.anzahl, 0) as int) as daten_anzahl,
            cast(case when coalesce(ts.hat_ki, 0) = 1 and coalesce(ds.im_titel, 0) = 0 and coalesce(ds.anzahl, 0) < 2 then 1 else 0 end as int) as ki_ohne_daten,
            cast(case when coalesce(rf.vermittler_name, 0) = 1 or coalesce(rf.vermittler_text, 0) = 1 or r.ist_vermittler = 1 then 1 else 0 end as int) as ist_personalvermittlung,
            cast(coalesce(rf.einsteiger_titel, 0) as int) as einsteiger_titel,
-           cast(case when coalesce(rf.fremd_titel, 0) = 1 or (coalesce(rf.fremd_text_anzahl, 0) >= 2 and coalesce(rf.ms_signal, 0) = 0) then 1 else 0 end as int) as fremdsystem,
+           -- Fremd-System: nie, wenn der Titel selbst den Microsoft-Stack nennt (ausser die alte Text-Regel ohne jede Microsoft-Nennung)
+           cast(case when (coalesce(rf.fremd_titel, 0) = 1 and coalesce(rf.ms_titel_stack, 0) = 0)
+                       or (coalesce(rf.fremd_nennungen, 0) >= 3 and rf.fremd_nennungen > rf.ms_nennungen and rf.ms_titel_stack = 0)
+                       or (coalesce(rf.fremd_text_anzahl, 0) >= 2 and rf.ms_nennungen = 0) then 1 else 0 end as int) as fremdsystem,
+           cast(case when rf.rolle_titel = 1 and rf.ms_titel_stack = 0 and rf.rolle_ausnahme = 0 then 1 else 0 end as int) as rolle_fremd,
            case when ng.cluster_key is not null then 1 else 0 end as negativ_titel,
            case when r.quelle = 'freelancer' then 'A1'
                 when r.quelle = 'ted' then 'A3'
