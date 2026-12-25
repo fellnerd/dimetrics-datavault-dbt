@@ -36,6 +36,7 @@
     Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
     Version: 2026-12-25 V1.5 Quellen freelancermap und vergabe, Land beim Ortsabgleich; Titelbereinigung der Ausschreibungen und frist zusammengefuehrt, vergabe_art
     Version: 2026-12-25 V1.4 Website-Titel von angeklebten Zusaetzen getrennt (titel_roh bleibt), neue Spalte frist
+    Version: 2026-12-25 V1.6 Projekte von Hays auf freelancermap ebenfalls ohne Master-Firma (Vermittler)
     Version: 2026-11-03 V1.1 Ortskette (Impressum-PLZ), Ortsnamen-Normalisierung und Alias-Seed (lead_engine_ort_alias)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
@@ -378,11 +379,12 @@ select
          when r.bundesland in ('Oberösterreich', 'Niederösterreich', 'Wien', 'Burgenland', 'Vorarlberg') then r.bundesland
          when coalesce(r.land_roh, '') in ('DE', 'CH', 'LI') then 'DACH'
          else 'unbekannt' end                                                           as region_gruppe,
-    -- Hays ist immer der Vermittler: keine Master-Firma, damit daraus kein Firmen-Lead, kein Zweitsignal-Bonus und keine Firmengroesse entsteht
-    case when r.quelle <> 'hays' then fm.master_firma_bk end                            as master_firma_bk,
+    -- Hays ist immer der Vermittler (Quelle hays und Projekte von Hays auf freelancermap): keine Master-Firma, damit daraus kein Firmen-Lead,
+    -- kein Zweitsignal-Bonus und keine Firmengroesse entsteht
+    case when hv.ist_hays = 0 then fm.master_firma_bk end                               as master_firma_bk,
     coalesce(fm.firma_name, r.buyer_name)                                               as firma_name,
     fm.name_norm                                                                        as firma_norm,
-    cast(coalesce(fa.ist_vermittler, r.vermittler_quelle, 0) as int)                    as ist_vermittler,
+    cast(case when hv.ist_hays = 1 then 1 else coalesce(fa.ist_vermittler, r.vermittler_quelle, 0) end as int) as ist_vermittler,
     fa.mitarbeiter, ab.groessenklasse_code, fa.branche, fa.technologien, fa.konzern_hinweis, fa.fremde_jobdomain,
     r.budget_text, r.stundensatz_min, r.reaktionen,
     r.aus_projektarbeit, r.aus_projekte_suche,
@@ -391,5 +393,7 @@ from region r
 cross apply (select case when r.quelle = 'website' and r.titel like N'Bildrechte:%Adobe Stock%'
                          then substring(r.titel, charindex(N'Adobe Stock', r.titel) + 11, 2000) else r.titel end as t) tb
 left join firma fm on fm.hk_firma = r.hk_firma
+cross apply (select case when r.quelle = 'hays' or (r.quelle = 'freelancermap' and (fm.name_norm = 'hays' or fm.name_norm like 'hays %'))
+                         then 1 else 0 end as ist_hays) hv
 left join firma_attr fa on fa.hk_firma = r.hk_firma
-left join abschluss ab on ab.master_firma_bk = fm.master_firma_bk and r.quelle <> 'hays'
+left join abschluss ab on ab.master_firma_bk = fm.master_firma_bk and hv.ist_hays = 0
