@@ -4,14 +4,15 @@
            zuletzt gesehen in den letzten 30 Tagen, ohne ausgeschlossene (Festanstellung ueber Vermittler, Sperrliste, Lead-Status).
     Zweck: materialisierte Grundlage der publizierten Views lead_gelegenheiten_v (plus KI-Urteil live) und lead_ki_offen_v. Die Views allein waren
            fuer den MCP (Data API builder) zu langsam. Alle Spalten wie bisher in lead_gelegenheiten_v, ohne ki_*.
-    Zusaetzlich (nicht in den Views): master_firma_bk, firma_id (Verbindung zu lead_firmen) und inhalt_geaendert_am (juengste Ladezeit einer Zeile in den
-           Satelliten der Stellen des Clusters, ohne die Sichtungs-Satelliten; Grundlage fuer 'geaendert' in lead_ki_offen_v).
+    Zusaetzlich (nicht in den Views): master_firma_bk, firma_id (Verbindung zu lead_firmen) und inhalt_geaendert_am (juengste echte Aenderung von
+           Titel, Text, Ort, Vertrag, Budget oder Frist bzw. neue Quelle; Grundlage fuer 'geaendert' in lead_ki_offen_v).
     Zusaetzlich: ist_personalvermittlung (Merkmal der Firma/des Textes, Seed lead_engine_regel) und ist_dublette (1 = gleicher Titel vom gleichen Auftraggeber, innerhalb
            von 30 Tagen schon frueher veroeffentlicht; lead_ki_offen_v zeigt nur die erste).
     Schluessel: gelegenheit_id (char(32)); PK-Index, dazu Index auf vorscore absteigend.
     Quellen: bv_gelegenheit_score, bv_stelle_cluster, Stellen-Satelliten
     Version: 2026-11-04 V1.0 Aus lead_gelegenheiten_v (V1.0) als Tabelle materialisiert
     Version: 2026-11-04 V1.1 ist_personalvermittlung, ist_dublette
+    Version: 2026-12-25 V1.2 inhalt_geaendert_am ueber Inhalts-Fingerabdruck statt Ladezeit (445 von 512 Wiederholungsurteilen waren unnoetig)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
           post_hook=["{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 1) }}", "{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 2) }}", "{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 3) }}"]) }}
@@ -36,19 +37,29 @@ dublette as (   -- gleicher Titel (klein, getrimmt) und gleicher Auftraggeber, V
                          or (b.veroeffentlicht_am = a.veroeffentlicht_am and b.cluster_key < a.cluster_key)))
 ),
 
-geaendert as (   -- Inhaltsaenderung: juengste Zeile in einem Satelliten einer Stelle des Clusters (Sichtungs-Satelliten zaehlen nicht)
+inhalt as (   -- Fingerabdruck dessen, was fuer das KI-Urteil zaehlt (Titel, Text, Ort, Vertrag, Budget, Frist); Datum, Gehalt, Links und Zaehler fehlen bewusst
+    select hk_stelle, dss_load_date, 'karriere' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(employment_types as nvarchar(max)), ''), coalesce(cast(locations as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__karriere') }}
+    union all select hk_stelle, dss_load_date, 'karriere_text' as q, hashbytes('SHA2_256', coalesce(summary, '')) as h from {{ ref('sat_stelle__karriere_text') }}
+    union all select hk_stelle, dss_load_date, 'karriere_detail' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(employment_type as nvarchar(max)), ''), coalesce(cast(orte_text as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__karriere_detail') }}
+    union all select hk_stelle, dss_load_date, 'theirstack' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(location as nvarchar(max)), ''), coalesce(cast(is_remote as nvarchar(max)), ''), coalesce(cast(is_hybrid as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__theirstack') }}
+    union all select hk_stelle, dss_load_date, 'theirstack_detail' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(employment_statuses as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__theirstack_detail') }}
+    union all select hk_stelle, dss_load_date, 'freelancer' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(budget as nvarchar(max)), ''), coalesce(cast(location as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__freelancer') }}
+    union all select hk_stelle, dss_load_date, 'freelancer_detail' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(norm_ort as nvarchar(max)), ''), coalesce(cast(norm_ist_remote as nvarchar(max)), ''), coalesce(cast(norm_budget_min as nvarchar(max)), ''), coalesce(cast(norm_budget_max as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__freelancer_detail') }}
+    union all select hk_stelle, dss_load_date, 'adzuna' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(location_name as nvarchar(max)), ''), coalesce(cast(contract_type as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__adzuna') }}
+    union all select hk_stelle, dss_load_date, 'website' as q, hashbytes('SHA2_256', coalesce(title, '')) as h from {{ ref('sat_stelle__website') }}
+    union all select hk_stelle, dss_load_date, 'ted' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(deadline_date as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__ted') }}
+),
+
+inhalt_neu as (   -- erste Zeile je Stelle und Satellit oder geaenderter Fingerabdruck
+    select x.hk_stelle, x.dss_load_date
+    from (select i.*, lag(i.h) over (partition by i.hk_stelle, i.q order by i.dss_load_date) as h_vorher from inhalt i) x
+    where x.h_vorher is null or x.h <> x.h_vorher
+),
+
+geaendert as (
     select c.cluster_key, max(x.dss_load_date) as inhalt_geaendert_am
     from {{ ref('bv_stelle_cluster') }} c
-    join (select hk_stelle, dss_load_date from {{ ref('sat_stelle__karriere') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__karriere_text') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__karriere_detail') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__theirstack') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__theirstack_detail') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__freelancer') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__freelancer_detail') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__adzuna') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__website') }}
-          union all select hk_stelle, dss_load_date from {{ ref('sat_stelle__ted') }}) x on x.hk_stelle = c.hk_stelle
+    join inhalt_neu x on x.hk_stelle = c.hk_stelle
     where c.cluster_key in (select cluster_key from s)
     group by c.cluster_key
 )

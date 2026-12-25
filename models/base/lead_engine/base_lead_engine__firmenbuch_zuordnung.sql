@@ -7,11 +7,12 @@
     FN normalisiert (Macro lead_engine_fn_norm, ohne fuehrende Nullen). Ins Staging kommen nur sichere Zuordnungen (Sicht _firma).
     Version: 2026-11-02 V1.0 Initialversion
     Version: 2026-11-03 Vorfilter auf file_path vor dem JSON-Parsen (ohne neue Daten nur noch Pfad-Scan)
+    Version: 2026-12-25 Join auf die Datei ueber source + run_id + file_path (Index statt Vollscan, vorher bis 38 Min.)
 #}
 {{ config(materialized='incremental', incremental_strategy='append', as_columnstore=false) }}
 
 with neu as (   -- erst die neuen Dateien bestimmen (nur Pfade), dann parsen: TOP + ORDER BY verhindert, dass der Optimierer das JSON aller Dateien vorab liest
-    select top (2147483647) f.file_path
+    select top (2147483647) f.source, f.run_id, f.file_path
     from {{ source('lead_engine', 'lead_engine_datei') }} f
     where f.source = 'firmenbuch' and f.query_id = 'zuordnen'
       {{ lead_engine_lauf_filter('f') }}
@@ -24,7 +25,7 @@ f as (
         z.firmen_key, z.name as lead_name, z.standort, z.qualitaet, z.fnr,
         json_query(f.payload, '$.antwort.SUCHEFIRMARESPONSE.ERGEBNIS') as erg
     from neu n
-    join {{ source('lead_engine', 'lead_engine_datei') }} f on f.file_path = n.file_path
+    join {{ source('lead_engine', 'lead_engine_datei') }} f on f.source = n.source and f.run_id = n.run_id and f.file_path = n.file_path   -- Quelle und Lauf zuerst: nur so greift der Index (source, run_id)
     cross apply openjson(f.payload, '$.zuordnung') with (
         firmen_key nvarchar(100) '$.firmen_key',
         name       nvarchar(500) '$.name',

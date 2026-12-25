@@ -2,7 +2,7 @@
     Business Vault (virtuell): bv_stelle_merkmale
     Grain: 1 Zeile je hk_stelle (Stelle/Auftrag je Quelle), aktueller Stand.
     Prioritaeten: text: karriere-Detailseite > TheirStack description > freelancer.at > Adzuna > karriere summary;
-                  veroeffentlicht_am: karriere datePosted (Detailseite) > karriere date > TheirStack date_posted > freelancer norm > freelancer.at > Adzuna created,
+                  veroeffentlicht_am: karriere (fruehestes je gemeldetes Datum aus Liste und Detailseite, hoechstens die erste Sichtung) > TheirStack date_posted > freelancer norm > freelancer.at > Adzuna created,
                   Fallback erste Sichtung (datum_geschaetzt = 1).
     ist_online: Stelle im juengsten Lauf ihrer Quelle noch gesehen; NULL fuer Adzuna (jede Anzeige nur einmal, Delta).
     Region: Ort -> Bundesland ueber ref_lead_engine__ort_name (PLZ folgt, sobald vorhanden); region_gruppe passt zu den
@@ -20,6 +20,7 @@
     bv_stelle_thema, bv_stelle_cluster und bv_gelegenheit_score mehrfach gebraucht und waere als View je Abfrage zu teuer.
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
+    Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
     Version: 2026-11-03 V1.1 Ortskette (Impressum-PLZ), Ortsnamen-Normalisierung und Alias-Seed (lead_engine_ort_alias)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
@@ -42,6 +43,15 @@ sicht as (
            max(case when query_ids like '%projekte%' then 1 else 0 end)      as aus_projekte_suche
     from sichtung
     group by hk_stelle
+),
+
+karriere_datum as (   -- karriere.at setzt das Datum bei jeder Auffrischung neu: es zaehlt das frueheste je gemeldete, hoechstens die erste Sichtung
+    select x.hk_stelle, case when s.erste_sichtung < min(x.datum) then s.erste_sichtung else min(x.datum) end as veroeffentlicht_am
+    from (select hk_stelle, cast(posted_date as date) as datum from {{ ref('sat_stelle__karriere') }}
+          union all select hk_stelle, cast(veroeffentlicht_am as date) from {{ ref('sat_stelle__karriere_detail') }}) x
+    left join sicht s on s.hk_stelle = x.hk_stelle
+    where x.datum is not null
+    group by x.hk_stelle, s.erste_sichtung
 ),
 
 letzter_run_quelle as (
@@ -95,7 +105,7 @@ basis as (
              when fl.beschreibung is not null and fl.beschreibung <> '' then 'freelancer'
              when az.description is not null and az.description <> ''   then 'adzuna'
              when kt.summary is not null and kt.summary <> ''           then 'karriere_summary' end as text_quelle,
-        coalesce(kd.veroeffentlicht_am, k.posted_date, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date) as veroeffentlicht_roh,
+        coalesce(kdt.veroeffentlicht_am, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date) as veroeffentlicht_roh,
         s.erste_sichtung, s.letzte_sichtung,
         td.reposted                                                                     as ist_reposted,
         case when h.collision_code = 'adzuna' then null
@@ -122,6 +132,7 @@ basis as (
     left join sicht s on s.hk_stelle = h.hk_stelle
     left join letzter_run_quelle lq on lq.collision_code = h.collision_code
     left join {{ ref('sat_stelle__karriere') }} k          on k.hk_stelle = h.hk_stelle  and k.dss_is_current = 'Y'
+    left join karriere_datum kdt on kdt.hk_stelle = h.hk_stelle
     left join {{ ref('sat_stelle__karriere_text') }} kt    on kt.hk_stelle = h.hk_stelle and kt.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__karriere_detail') }} kd  on kd.hk_stelle = h.hk_stelle and kd.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__theirstack') }} t        on t.hk_stelle = h.hk_stelle  and t.dss_is_current = 'Y'

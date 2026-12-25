@@ -3,13 +3,17 @@
     Arbeitsliste fuer den Skill lead-bewertung (taeglich 06:30): Gelegenheiten, die ein KI-Urteil brauchen.
     Aufnahme: wie lead_gelegenheiten_v (30 Tage, nicht ausgeschlossen) und vorscore >= 40, Status nicht 'kein fit' oder 'erledigt', und
       grund 'neu'        : noch kein KI-Urteil
-      grund 'geaendert'  : seit dem letzten Urteil hat ein Satellit einer Stelle des Clusters eine neue Zeile bekommen (Inhalt geaendert oder neue Quelle);
-                           die Sichtungs-Satelliten zaehlen nicht (die aendern sich bei jedem Lauf). Vorberechnet in lead_gelegenheiten.inhalt_geaendert_am.
+      grund 'geaendert'  : seit dem letzten Urteil haben sich Titel, Text, Ort, Vertrag, Budget oder Frist geaendert oder eine Quelle kam dazu.
+                           Vorberechnet in lead_gelegenheiten.inhalt_geaendert_am.
+      grund 'angefordert': im Board wurde "Neu bewerten" gewaehlt (auch unter Vorscore 40 und bei Dubletten).
+    Board (Schema steuerung, live): kein_fit, erledigt, beworben, kontaktiert, spaeter bis zur Wiedervorlage und gesperrte Firmen entfallen.
+    datenstand_am: Ladezeit des Marts; ist sie nicht von heute, sind die Daten veraltet.
     Dubletten (gleicher Titel vom gleichen Auftraggeber, innerhalb von 30 Tagen veroeffentlicht) erscheinen nur einmal (die fruehere), siehe lead_gelegenheiten.ist_dublette.
     Sortierung der Ausgabe: vorscore absteigend (ORDER BY im Abruf). Schluessel gelegenheit_id (varchar, erste Spalte).
     Duenne View auf lead_gelegenheiten und lead_firmen (Tageslauf). Live nur: Ausschluss bereits bewerteter Gelegenheiten ueber
     landing.lead_engine_ki_bewertung (juengstes Urteil je Gelegenheit).
-    Quellen: lead_gelegenheiten, lead_firmen, landing.lead_engine_ki_bewertung (live)
+    Quellen: lead_gelegenheiten, lead_firmen, landing.lead_engine_ki_bewertung, steuerung.* (live)
+    Version: 2026-12-25 V1.3 Rueckkanal aus dem Board (Status, Sperre, Neu bewerten), datenstand_am
     Version: 2026-11-03 V1.0 Erste Fassung
     Version: 2026-11-04 V1.2 ohne Dubletten
     Version: 2026-11-04 V1.1 Duenne View auf den Tabellen (MCP-Laufzeit), inhalt_geaendert_am vorberechnet
@@ -21,6 +25,13 @@ with ki as (   -- juengstes Urteil je Gelegenheit, live
     from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn
           from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k) x
     where x.rn = 1
+),
+
+auftrag as (   -- im Board angeforderte Neubewertung, die noch kein juengeres Urteil hat
+    select a.gelegenheit_id, max(a.geaendert_am) as angefordert_am
+    from {{ source('steuerung', 'ki_auftrag') }} a
+    where a.art = 'neu_bewerten' and a.erledigt_am is null
+    group by a.gelegenheit_id
 )
 
 select
@@ -39,13 +50,23 @@ select
     f.bilanzsumme, f.umsatzerloese, f.eigenkapital, f.jahresergebnis, f.mitarbeiter_abschluss,
     f.fn, f.rechtsform, f.firmenbuch_sitz, f.firmenbuch_ereignisse,
     f.geschaeftsfuehrung, coalesce(f.anzahl_prokuristen, 0) as anzahl_prokuristen,
-    case when ki.gelegenheit_id is null then 'neu' else 'geaendert' end            as grund,
+    case when ki.gelegenheit_id is null then 'neu'
+         when a.angefordert_am > ki.bewertet_am then 'angefordert'
+         else 'geaendert' end                                                      as grund,
     ki.ki_einstufung                                                               as ki_bisherige_einstufung,
-    ki.bewertet_am                                                                 as ki_bewertet_am
+    ki.bewertet_am                                                                 as ki_bewertet_am,
+    g.dss_load_date                                                                as datenstand_am
 from {{ ref('lead_gelegenheiten') }} g
 left join ki on ki.gelegenheit_id = g.gelegenheit_id
 left join {{ ref('lead_firmen') }} f on f.firma_id = g.firma_id
-where g.vorscore >= 40
-  and g.ist_dublette = 0
+left join auftrag a on a.gelegenheit_id = g.gelegenheit_id
+left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id
+left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = g.firma_id
+where (   (g.vorscore >= 40 and g.ist_dublette = 0 and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am))
+       or (a.angefordert_am is not null and (ki.gelegenheit_id is null or a.angefordert_am > ki.bewertet_am)))
   and coalesce(g.status, '') not in ('kein fit', 'erledigt')
-  and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am)
+  -- Entscheidungen aus dem Board, live
+  and coalesce(gs.status, 'neu') not in ('kein_fit', 'erledigt', 'beworben', 'kontaktiert')
+  -- CASE statt NOT (...): ohne Eintrag im Board ist der Status NULL, NOT (NULL) wuerde jede Zeile verwerfen
+  and case when gs.status = 'spaeter' and gs.wiedervorlage > cast(getdate() as date) then 1 else 0 end = 0
+  and case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end = 0

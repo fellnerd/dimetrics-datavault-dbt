@@ -6,6 +6,18 @@ sources:
     schema: stg
     tables: []
 
+  - name: steuerung
+    description: Entscheidungen aus dem Lead Engine Board (Repo lead-engine-board, Alembic; system-versionierte Tabellen). Nur lesen.
+    database: "{{ target.database }}"
+    schema: steuerung
+    tables:
+      - name: gelegenheit_status
+        description: Status je Gelegenheit (neu, interessant, beworben, kontaktiert, spaeter, kein_fit, erledigt), Wiedervorlage, Notiz
+      - name: firma_status
+        description: Status je Firma (zielfirma, beobachten, gesperrt), gesperrt_bis leer = unbefristet
+      - name: ki_auftrag
+        description: Angeforderte Neubewertungen (art neu_bewerten) und Rueckmeldungen zum KI-Urteil
+
   - name: lead_engine
     description: Landing-Tabellen des Lead-Engine-Collectors (per dlt aus dem Storage Account geladen, scripts/lead_engine/load_landing.py)
     database: "{{ target.database }}"

@@ -242,6 +242,9 @@ models:
         description: "Textbaustein der KI für die Ansprache (Entwurf)."
       - name: ki_bewertet_am
         description: "Zeitpunkt des KI-Urteils (UTC)."
+      - name: ist_firma_gesperrt
+        description: "1 = die Firma ist im Lead Engine Board gesperrt: nicht ansprechen und nicht vorschlagen. Sonst 0."
+        data_tests: [not_null]
 
   - name: lead_firmen_v
     description: |
@@ -330,7 +333,7 @@ models:
   - name: lead_ki_offen_v
     description: |
       Arbeitsliste für die KI-Bewertung: Gelegenheiten mit Vorscore ab 40, die noch kein KI-Urteil haben (grund 'neu') oder seit dem letzten
-      Urteil inhaltlich geändert wurden (grund 'geaendert'); ohne Status kein fit/erledigt. Nach vorscore absteigend abrufen. Blättern über gelegenheit_id.
+      Urteil inhaltlich geändert wurden (grund 'geaendert') oder im Board zur Neubewertung vorgemerkt sind (grund 'angefordert'); ohne im Board bearbeitete Gelegenheiten und ohne gesperrte Firmen. Nach vorscore absteigend abrufen. Blättern über gelegenheit_id.
     columns:
       - name: gelegenheit_id
         description: "Eindeutiger Schlüssel der Gelegenheit (Text); derselbe wie in lead_gelegenheiten_v. Damit das Urteil in die Eingangstabelle schreiben."
@@ -409,9 +412,12 @@ models:
       - name: firmenbuch_ereignisse
         description: "Jüngste Veränderung im Firmenbuch als Text. Leer, wenn keine bekannt."
       - name: grund
-        description: "Warum die Gelegenheit offen ist: 'neu' (noch kein Urteil) oder 'geaendert' (Inhalt seit dem letzten Urteil geändert)."
-        data_tests: [not_null, {accepted_values: {arguments: {values: ['neu', 'geaendert']}}}]
+        description: "Warum die Gelegenheit offen ist: 'neu' (noch kein Urteil) oder 'geaendert' (Titel, Text, Ort, Vertrag, Budget oder Frist seit dem letzten Urteil geändert) oder 'angefordert' (im Board wurde eine Neubewertung verlangt)."
+        data_tests: [not_null, {accepted_values: {arguments: {values: ['neu', 'geaendert', 'angefordert']}}}]
       - name: ki_bisherige_einstufung
         description: "Einstufung im letzten KI-Urteil (bei grund 'geaendert'); sonst leer."
       - name: ki_bewertet_am
         description: "Zeitpunkt des letzten KI-Urteils (UTC); sonst leer."
+      - name: datenstand_am
+        description: "Zeitpunkt der letzten Berechnung (UTC). Ist das nicht heute, sind die Daten veraltet: dann nicht bewerten, sondern den Stillstand melden."
+        data_tests: [not_null]

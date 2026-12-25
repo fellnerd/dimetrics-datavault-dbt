@@ -8,13 +8,15 @@
                 firma_id (varchar, Hash des Masters) als Schluessel zu lead_firmen_v und lead_ki_offen_v, NULL ohne Master-Zuordnung.
     Bewertung: lead_typ, vorscore und alle Bausteine (p_*), begruendung_kurz, themen. Punkte aus ref_lead_engine__gewicht
                (Seed-Startwerte, ueberschrieben durch die Gewichte aus der Landing-Quelle suchprofil).
-    Status: Lead-Status aus dem Suchprofil (juengster Eintrag zur gelegenheit_id); beworben/kontaktiert/kein Fit/erledigt und
+    Status: live aus dem Board (steuerung.gelegenheit_status), sonst Lead-Status aus dem Suchprofil. Im Board bearbeitete Gelegenheiten bleiben sichtbar
+            (Status-Spalte), ebenso Firmen, die dort gesperrt sind (ist_firma_gesperrt = 1). Nur Status aus dem Suchprofil und dessen
             Sperrliste schliessen die Gelegenheit aus (bleibt mit Grund in bv_gelegenheit_score).
     KI-Urteil: ki_* (juengstes Urteil je gelegenheit_id).
     Quellen: lead_gelegenheiten, landing.lead_engine_ki_bewertung
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.1 Duenne View auf der Tabelle lead_gelegenheiten (MCP-Laufzeit)
     Version: 2026-12-20 V1.2 firma_id ergaenzt (Schluessel zu lead_firmen_v fuer das Lead Engine Board)
+    Version: 2026-12-25 V1.3 Status live aus dem Board, neue Spalte ist_firma_gesperrt
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -37,8 +39,13 @@ select
     t.ort, t.ort_quelle, t.plz, t.bundesland, t.ist_remote, t.ist_hybrid,
     t.vertragsart, t.veroeffentlicht_am, t.datum_geschaetzt, t.tage_online, t.reaktionen,
     t.budget,
-    t.status, t.status_am,
+    case when gs.status is null or gs.status = 'neu' then t.status
+         when gs.status = 'kein_fit' then 'kein fit' when gs.status = 'spaeter' then 'später' else gs.status end as status,
+    case when gs.status is null or gs.status = 'neu' then t.status_am else cast(gs.geaendert_am as date) end   as status_am,
     ki.ki_einstufung, ki.ki_score, ki.ki_begruendung, ki.ki_anlass, ki.ki_naechster_schritt, ki.ki_baustein,
-    ki.bewertet_am                                                               as ki_bewertet_am
+    ki.bewertet_am                                                               as ki_bewertet_am,
+    cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt
 from {{ ref('lead_gelegenheiten') }} t
 left join ki on ki.gelegenheit_id = t.gelegenheit_id
+left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = t.gelegenheit_id
+left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = t.firma_id
