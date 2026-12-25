@@ -9,7 +9,7 @@ with status_heute as (
            row_number() over (partition by coalesce(kz.gelegenheit_id, s.gelegenheit_id) order by s.geaendert_am desc, s.gelegenheit_id) as rn
     from {{ source('steuerung', 'gelegenheit_status') }} s
     left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
-    where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+    where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}{{ lead_engine_ohne_nachzug_rest('s') }}
 ),
 
 soll as (

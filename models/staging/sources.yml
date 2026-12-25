@@ -21,6 +21,8 @@ sources:
         description: Status je Firma (zielfirma, beobachten, gesperrt), gesperrt_bis leer = unbefristet
       - name: firma_angabe
         description: Von Claude gefundene Firmenangaben (Website, LinkedIn-Firmenseite, Telefonzentrale, allgemeine E-Mail-Adresse; Board-Migration 014). Nur Einfuegen, es gilt die juengste nicht verworfene je Art.
+      - name: bewerbung
+        description: Bewerbungen (Kanban, Board-Migration 002). Nur gelegenheit_id wird gelesen (Zuordnung alter IDs).
       - name: ki_auftrag
         description: Auftraege aus dem Board (art neu_bewerten, kontakte_suchen, kontakt_pruefen; ab Migration 009 mit erstellt_am, firma_id, kontakt_id) und Rueckmeldungen zum KI-Urteil
       - name: kontakt
