@@ -46,6 +46,8 @@ je_begriff as (   -- ueber alle Stellen der Gelegenheit
            sum(case when art = 0 and im_titel = 1 then 1 else 0 end) as aus_titel,
            sum(case when art = 0 and im_titel = 0 then 1 else 0 end) as aus_text,
            string_agg(case when art = 1 then cast(N'Suche: ' as nvarchar(max)) + begriff + case when im_titel = 1 then N' (Titel)' else N'' end end, N' | ')
-               within group (order by im_titel desc, begriff) as such_themen
+               within group (order by im_titel desc, begriff) as such_themen,
+           cast(sysutcdatetime() as datetime2(6)) as dss_load_date,
+           cast('bv_profil_begriff' as varchar(50)) as dss_record_source
     from je_begriff
     group by cluster_key, profil

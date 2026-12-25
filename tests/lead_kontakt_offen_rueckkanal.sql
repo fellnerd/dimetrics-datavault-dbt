@@ -26,4 +26,4 @@ select o.kontakt_id, 'Job-Kontakt von der Merkliste'
 from {{ ref('lead_kontakt_bewertung_offen_v') }} o
 join {{ source('steuerung', 'kontakt') }} k on cast(k.kontakt_id as varchar(20)) = o.kontakt_id and k.herkunft = 'job'
 join {{ source('steuerung', 'kontakt_ausschluss') }} a
-  on a.firma_id = k.firma_id and a.profil_hash = hashbytes('SHA2_256', cast(lower(k.linkedin_url) as nvarchar(500)))
+  on a.firma_id = k.firma_id and a.profil_hash = hashbytes('SHA2_256', cast(lower(k.linkedin_url) as nvarchar(500))){{ lead_engine_standard_profil('a', 'kontakt_ausschluss') }}

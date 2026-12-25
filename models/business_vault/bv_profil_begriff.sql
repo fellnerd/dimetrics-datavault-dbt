@@ -29,6 +29,8 @@ norm as (
     from eingabe
 )
 
-select distinct profil, art, roh, sonder, cast(begriff as nvarchar(200)) collate Latin1_General_BIN2 as begriff
+select distinct profil, art, roh, sonder, cast(begriff as nvarchar(200)) collate Latin1_General_BIN2 as begriff,
+       cast(sysutcdatetime() as datetime2(6)) as dss_load_date,
+       cast('steuerung_profil' as varchar(50)) as dss_record_source
 from norm
 where begriff <> ''

@@ -64,9 +64,17 @@ sources:
           - name: bewertung_id
             data_tests: [unique, not_null]
           - name: profil
-            data_tests: [not_null]
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments: {to: ref('lead_profile_v'), field: profil}
+                  config: {severity: warn}
           - name: gelegenheit_id
-            data_tests: [not_null]
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments: {to: ref('lead_profil_gelegenheiten_v'), field: gelegenheit_id}
+                  config: {severity: warn}
           - name: ki_einstufung
             data_tests:
               - not_null

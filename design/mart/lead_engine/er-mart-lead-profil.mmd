@@ -1,0 +1,37 @@
+erDiagram
+    steuerung_profil ||--o{ bv_profil_begriff : profil
+    bv_profil_begriff ||--o{ bv_profil_treffer : profil
+    bv_stelle_text ||--o{ bv_profil_treffer : "Begriff trifft"
+    bv_gelegenheit_score ||--o{ lead_profil_gelegenheiten : gelegenheit_id
+    bv_profil_treffer ||--|| lead_profil_gelegenheiten : "profil, gelegenheit_id"
+    lead_profil_gelegenheiten }o--o| lead_profil_firmen : "profil, firma_id"
+    lead_profile_v ||--o{ lead_profil_gelegenheiten : profil
+    lead_profil_gelegenheiten ||--o{ lead_engine_profil_bewertung : "Urteil (nur anfuegen)"
+    lead_profil_gelegenheiten ||--o| lead_profil_ki_offen_v : "offen zur Bewertung"
+
+    bv_profil_begriff {
+        string profil PK
+        int art PK "1 Suche, 0 Ausschluss"
+        string roh PK
+        string begriff
+        datetime dss_load_date
+        string dss_record_source
+    }
+    bv_profil_treffer {
+        string profil PK
+        string cluster_key PK
+        int n_titel
+        int n_text
+        datetime dss_load_date
+        string dss_record_source
+    }
+    lead_profil_gelegenheiten {
+        string profil PK
+        string gelegenheit_id PK
+        int vorscore
+        string firma_id
+    }
+    lead_profil_firmen {
+        string profil PK
+        string firma_id PK
+    }
