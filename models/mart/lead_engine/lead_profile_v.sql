@@ -6,6 +6,9 @@
 #}
 {{ config(materialized='view', tags=['report']) }}
 
+-- Abhaengigkeit zur Quelle lead_engine: der Tageslauf (Dagster) waehlt 'source:lead_engine+', sonst fehlt das Modell dort.
+-- depends_on: {{ source('lead_engine', 'lead_engine_datei') }}
+
 select p.profil, p.name, p.ziel, p.beschreibung, p.kriterien, p.regel
 from (
     {{ lead_engine_profile() }}
