@@ -7,7 +7,7 @@
     Aufnahme (grund 'angefordert'): offener Auftrag kontakte_suchen im Board (erledigt_am leer, keine Suche seit erstellt_am), unabhaengig von
       Urteil, lead_typ, Status und 30-Tage-Sperre, auch ohne aktuelle Gelegenheit (Lead-Felder leer). Gesperrte Firmen nie.
     Je Firma die beste Gelegenheit (bei 'neu': Projekt ueber Vermittler zuerst, dann A vor B, Alter der Anzeige, ki_score, vorscore; bei
-      'angefordert' zuerst nicht abgelehnte, dann B1/B2, dann Urteil, ki_score, vorscore). rang: angeforderte Firmen zuerst (aeltester Auftrag
+      'angefordert' zuerst nicht abgelehnte, dann A2 mit Urteil A, dann B1/B2, dann Urteil, Alter der Anzeige, ki_score, vorscore). rang: angeforderte Firmen zuerst (aeltester Auftrag
       zuerst), danach recruiter vor fach, A vor B, Anzeige bis 14 Tage vor bis 60 Tagen vor aelteren, ki_score, vorscore.
     such_art: 'recruiter' (lead_typ A2: gesucht wird, wer das Projekt besetzt) oder 'fach' (alle anderen).
     website: Domain der Firma, wenn der Master 'd:<Domain>' ist oder bei Master 'fn:' eine Domain bekannt ist (lead_firmen.domain).
@@ -91,8 +91,8 @@ angefordert as (   -- beste Gelegenheit der angeforderten Firma, falls eine da i
         {{ alter_stufe }} as alter_stufe,
         row_number() over (partition by a.firma_id
                            order by case when coalesce(g.status, '') in ('kein fit', 'erledigt') or coalesce(gs.status, 'neu') in ('kein_fit', 'erledigt') then 1 else 0 end,
-                                    case when g.lead_typ in ('B1', 'B2') then 0 else 1 end,
-                                    coalesce(ki.ki_einstufung, 'Z'), ki.ki_score desc, g.vorscore desc, g.gelegenheit_id) as rn
+                                    case when g.lead_typ = 'A2' and ki.ki_einstufung = 'A' then 0 when g.lead_typ in ('B1', 'B2') then 1 else 2 end,
+                                    coalesce(ki.ki_einstufung, 'Z'), {{ alter_stufe }}, ki.ki_score desc, g.vorscore desc, g.gelegenheit_id) as rn
     from auftrag a
     left join {{ ref('lead_gelegenheiten') }} g on g.firma_id = a.firma_id
     left join ki on ki.gelegenheit_id = g.gelegenheit_id
