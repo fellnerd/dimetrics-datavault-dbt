@@ -38,5 +38,5 @@ where k.status = 'vorgeschlagen'{{ lead_engine_standard_profil('k', 'kontakt') }
   and not exists (select 1 from {{ source('steuerung', 'kontakt_bewertung') }} b where b.kontakt_id = k.kontakt_id)
   and not (k.herkunft = 'job' and exists (
       select 1 from {{ source('steuerung', 'kontakt_ausschluss') }} a
-      where a.firma_id = k.firma_id
+      where a.firma_id = k.firma_id{{ lead_engine_standard_profil('a', 'kontakt_ausschluss') }}
         and a.profil_hash = hashbytes('SHA2_256', cast(lower(k.linkedin_url) as nvarchar(500)))))
