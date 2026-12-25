@@ -1,6 +1,11 @@
 version: 2
 
 models:
+  - name: bv_firma_same_as_basis
+    description: "Hilfstabelle: Name, normalisierter Name, Domain und FN je Firma (Eingang von bv_firma_same_as, nur Laufzeit)."
+    columns:
+      - name: hk_firma
+        data_tests: [not_null, unique]
   - name: bv_firma_same_as
     description: "Master je Firma über alle Quellen: Regel FN (Impressum, Firmenbuch, Vergabedaten), dann Domain, dann normalisierter Name. Ausgabe master_firma_bk, abgleich_regel."
     columns:
@@ -8,6 +13,11 @@ models:
         data_tests: [not_null, unique]
       - name: master_firma_bk
         data_tests: [not_null]
+  - name: bv_stelle_cluster_basis
+    description: "Hilfstabelle: Merkmale und normalisierter Titel je Stelle, einmal berechnet (Eingang von bv_stelle_cluster, nur Laufzeit)."
+    columns:
+      - name: hk_stelle
+        data_tests: [not_null, unique]
   - name: bv_stelle_text
     description: "Hilfstabelle: Titel und Text je Stelle normalisiert (für bv_stelle_thema). Bei TED zählt nur der Titel hinter Land und CPV-Bezeichnung."
     columns:

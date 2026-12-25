@@ -19,18 +19,17 @@
     Grain: 1 Zeile je hk_stelle mit cluster_key; ist_repraesentant = 1 genau einmal je Cluster.
     Materialisierung: Tabelle (statt View): die Titel-Normalisierung und der Cluster-Schluessel werden von bv_gelegenheit_basis und -score mehrfach
     gebraucht; als View wurde sie je Zeile neu berechnet (quadratisch).
+    Laufzeit: Eingang ist bv_stelle_cluster_basis (Titel einmal normalisiert) und die Zwillings-Joins sind als Hash Join vorgegeben. Ohne beides
+    berechnet SQL Server die CTE m samt Titel-Normalisierung je Verweis neu und joint verschachtelt (10.000 Stellen: Minuten statt Sekunden).
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-12-25 V1.1 Zwillinge vergabe/TED und freelancermap/freelancer
     Version: 2026-12-25 V1.2 hays, stepstone, derstandard
+    Version: 2026-12-25 V1.3 Eingang bv_stelle_cluster_basis, Hash Joins (nur Laufzeit, Ergebnis unveraendert)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
 
 with m as (
-    select hk_stelle, quelle, stelle_bk, master_firma_bk, veroeffentlicht_am, erste_sichtung, firma_norm,
-           titel_roh as titel,   -- Rohtitel: cluster_key (= gelegenheit_id) darf sich durch die Titelbereinigung nicht aendern
-           len(coalesce(text, '')) as text_laenge,
-           {{ lead_engine_titel_norm('titel') }} as titel_norm
-    from {{ ref('bv_stelle_merkmale') }}
+    select * from {{ ref('bv_stelle_cluster_basis') }}
 ),
 
 fuell as (   -- zaehlt beim Titelvergleich der Projektportale nicht: Zusaetze der Anbieter ("//FREELANCE//AUSTRIA", "gesucht") und Bindewoerter
@@ -65,7 +64,7 @@ fm_zwilling as (   -- je freelancermap- bzw. Hays-Projekt genau ein freelancer-A
                  row_number() over (partition by f.hk_stelle
                                     order by abs(datediff(day, a.veroeffentlicht_am, f.veroeffentlicht_am)), a.veroeffentlicht_am, a.hk_stelle) as rn
           from portal f
-          join portal a on a.titel_vergleich = f.titel_vergleich
+          inner hash join portal a on a.titel_vergleich = f.titel_vergleich
                        and abs(datediff(day, a.veroeffentlicht_am, f.veroeffentlicht_am)) <= case when f.spezifische >= 2 then 30 else 3 end
           where f.quelle in ('freelancermap', 'hays') and a.quelle = 'freelancer' and f.woerter >= 3 and f.spezifische >= 1) x
     where x.rn = 1
@@ -77,10 +76,10 @@ hays_fm as (   -- Hays stellt Projekte auch auf freelancermap ein (dort Anbieter
                  row_number() over (partition by h.hk_stelle
                                     order by abs(datediff(day, f.veroeffentlicht_am, h.veroeffentlicht_am)), f.veroeffentlicht_am, f.hk_stelle) as rn
           from portal h
-          join m hm on hm.hk_stelle = h.hk_stelle
-          join portal f on f.titel_vergleich = h.titel_vergleich
+          inner hash join m hm on hm.hk_stelle = h.hk_stelle
+          inner hash join portal f on f.titel_vergleich = h.titel_vergleich
                        and abs(datediff(day, f.veroeffentlicht_am, h.veroeffentlicht_am)) <= case when h.spezifische >= 2 then 30 else 3 end
-          join m fm on fm.hk_stelle = f.hk_stelle and fm.firma_norm like 'hays%'
+          inner hash join m fm on fm.hk_stelle = f.hk_stelle and fm.firma_norm like 'hays%'
           where h.quelle = 'hays' and f.quelle = 'freelancermap' and h.woerter >= 3 and h.spezifische >= 1) x
     where x.rn = 1
 ),
@@ -108,7 +107,7 @@ portal_zwilling as (   -- je StepStone-/derStandard-Anzeige die passende Anzeige
                                     order by case when a.master_firma_bk = p.master_firma_bk and a.titel_norm = p.titel_norm then 0 else 1 end,
                                              a.rang, abs(datediff(day, a.veroeffentlicht_am, p.veroeffentlicht_am)), a.hk_stelle) as rn
           from anzeige p
-          join anzeige a on a.firma_norm = p.firma_norm and a.titel_vergleich = p.titel_vergleich and a.rang < p.rang
+          inner hash join anzeige a on a.firma_norm = p.firma_norm and a.titel_vergleich = p.titel_vergleich and a.rang < p.rang
           where p.quelle in ('derstandard', 'stepstone') and p.titel_vergleich <> '') x
     where x.rn = 1
 ),
@@ -128,16 +127,16 @@ basis_k as (
                 then m.master_firma_bk + '|' + m.titel_norm
                 else 'einzeln:' + m.quelle + ':' + m.stelle_bk end as cluster_text
     from m
-    left join vg_ted vt on vt.hk_stelle = m.hk_stelle
-    left join fm_zwilling fz on fz.hk_stelle = m.hk_stelle
-    left join portal_zwilling pz on pz.hk_stelle = m.hk_stelle
+    left hash join vg_ted vt on vt.hk_stelle = m.hk_stelle
+    left hash join fm_zwilling fz on fz.hk_stelle = m.hk_stelle
+    left hash join portal_zwilling pz on pz.hk_stelle = m.hk_stelle
 ),
 
 k as (
     select b.hk_stelle, b.quelle, b.stelle_bk, b.text_laenge, b.titel_norm, coalesce(a.cluster_text, b.cluster_text) as cluster_text
     from basis_k b
-    left join hays_paar hp on hp.hk_stelle = b.hk_stelle
-    left join basis_k a on a.hk_stelle = hp.hk_anker
+    left hash join hays_paar hp on hp.hk_stelle = b.hk_stelle
+    left hash join basis_k a on a.hk_stelle = hp.hk_anker
 ),
 
 r as (
@@ -165,4 +164,4 @@ select r.hk_stelle, r.cluster_key, case when r.rn = 1 then 1 else 0 end as ist_r
        q.quellen_im_cluster,
        r.titel_norm
 from r
-join q on q.cluster_text = r.cluster_text
+inner hash join q on q.cluster_text = r.cluster_text

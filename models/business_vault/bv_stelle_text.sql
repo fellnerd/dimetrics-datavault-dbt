@@ -14,4 +14,4 @@
 select m.hk_stelle,
        cast({{ lead_engine_text_norm('titel') }} as nvarchar(max)) collate Latin1_General_BIN2 as titel_n,
        cast({{ lead_engine_text_norm('left(text, 4000)') }} as nvarchar(max)) collate Latin1_General_BIN2 as text_n
-from {{ ref('bv_stelle_merkmale') }}
+from {{ ref('bv_stelle_merkmale') }} m
