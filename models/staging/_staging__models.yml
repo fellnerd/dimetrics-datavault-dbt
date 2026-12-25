@@ -134,6 +134,21 @@ models:
         data_tests: [not_null]
       - name: stelle_bk
         data_tests: [not_null]
+  - name: stg_lead_engine__website_detail_stelle
+    description: "Staging Anzeigentexte der Firmen-Websites je Lauf (Delta), hk_stelle wie in der Website-Stelle."
+    columns:
+      - name: hk_stelle
+        data_tests: [not_null]
+      - name: stelle_bk
+        data_tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_id, stelle_bk]
+  - name: base_lead_engine__website_detail
+    description: "Base-Tabelle (incremental): Anzeigentexte der Firmen-Websites je Lauf und Stelle (jobs[].detail)."
+  - name: base_lead_engine__website_detail_delta
+    description: "Delta-View: nur Läufe, die der Vault noch nicht verarbeitet hat; beim ersten Bau die ganze Historie."
   - name: base_lead_engine__website_firma
     description: "Base-Tabelle (incremental): Impressum-Felder je Lauf und Firma (nur Dateien mit mindestens einem Impressum-Feld)."
   - name: base_lead_engine__karriere_detail

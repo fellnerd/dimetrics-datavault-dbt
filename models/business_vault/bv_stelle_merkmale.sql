@@ -1,8 +1,8 @@
 {#
     Business Vault (virtuell): bv_stelle_merkmale
     Grain: 1 Zeile je hk_stelle (Stelle/Auftrag je Quelle), aktueller Stand.
-    Prioritaeten: text: karriere-Detailseite > TheirStack description > freelancer.at > Adzuna > karriere summary;
-                  veroeffentlicht_am: karriere (fruehestes je gemeldetes Datum aus Liste und Detailseite, hoechstens die erste Sichtung) > TheirStack date_posted > freelancer norm > freelancer.at > Adzuna created,
+    Prioritaeten: text: karriere-Detailseite > TheirStack description > freelancer.at > Adzuna > Website-Anzeigenseite > karriere summary;
+                  veroeffentlicht_am: karriere (fruehestes je gemeldetes Datum aus Liste und Detailseite, hoechstens die erste Sichtung) > TheirStack date_posted > freelancer norm > freelancer.at > Adzuna created > Website-Anzeigenseite,
                   Fallback erste Sichtung (datum_geschaetzt = 1).
     ist_online: Stelle im juengsten Lauf ihrer Quelle noch gesehen; NULL fuer Adzuna, freelancermap, vergabe, hays, stepstone und derstandard (liefern nur Neues, Fehlen heisst nicht offline).
     Region: Ort -> Bundesland ueber ref_lead_engine__ort_name (PLZ folgt, sobald vorhanden); region_gruppe passt zu den
@@ -24,13 +24,16 @@
     Einsatzort (freelancer.at): steht im Text eine Zeile "Einsatzort: ...", gilt sie vor dem Feld "Ort" der Seite: enthaelt sie "remote", ist die Stelle remote;
          ein bekannter Ort oder ein Bundesland (ref_lead_engine__ort_name, ohne landesweite Angaben) setzt ort (ort_quelle 'einsatzort_text', volle Regionspunkte).
          Wird nichts erkannt, bleibt das Feld "Ort" der Seite.
-    Nicht enthalten (Phase B): Website-Detailtexte, Lead-Status.
+    website: Text der Anzeigenseite. 'website_jsonld' = Beschreibung aus dem JobPosting. 'website_seite' = Seitentext ab dem Anzeigentitel (erste 20 Zeichen);
+         davor stehen Menue und Cookie-Hinweis, die sonst Themen vortaeuschen und die 4.000 Zeichen fuer Mart und KI fuellen. Steht der Titel nicht auf der Seite, bleibt der Text leer.
+    Nicht enthalten: Lead-Status.
     Titel: titel_roh wie von der Quelle (Grundlage des Cluster-Schluessels, damit gelegenheit_id stabil bleibt); titel bei Website-Stellen ohne angeklebte Zusaetze,
            bei Ausschreibungen (TED, vergabe) ohne den Vorsatz "<Laender> – <CPV-Bezeichnung> – " (Macro lead_engine_ausschreibung_titel).
     frist: Abgabefrist der Ausschreibung (TED, vergabe), sonst NULL.
     Materialisierung: Tabelle statt View (Business Vault sonst virtuell): die Berechnung (viele Satelliten, Textnormalisierung) wird von
     bv_stelle_thema, bv_stelle_cluster und bv_gelegenheit_score mehrfach gebraucht und waere als View je Abfrage zu teuer.
     Version: 2026-10-26 V1.0 Erste Fassung
+    Version: 2026-12-25 V1.8 Website: Text, Datum, Ort und Beschaeftigungsart der Anzeigenseite (sat_stelle__website_detail)
     Version: 2026-12-25 V1.7 nur_profil (Stelle nur ueber Suchprofile 'p-...' gefunden)
     Version: 2026-12-25 V1.6 Quellen hays, stepstone und derstandard, Spalte firma_norm
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
@@ -131,6 +134,7 @@ basis as (
              when hy.hk_stelle is not null then hy_text.text
              when ss.hk_stelle is not null then coalesce(nullif(ss.beschreibung, ''), nullif(ss.anriss, ''))
              when ds.hk_stelle is not null then nullif(ds.beschreibung, '')
+             when wd_text.text is not null then wd_text.text
              else kt.summary end                                                        as text,
         case when kd.beschreibung is not null and kd.beschreibung <> '' then 'karriere_detail'
              when td.description is not null and td.description <> ''  then 'theirstack'
@@ -142,9 +146,11 @@ basis as (
              when hy.hk_stelle is not null                              then 'hays'
              when ss.hk_stelle is not null                              then 'stepstone'
              when ds.hk_stelle is not null                              then 'derstandard'
+             when wd_text.text is not null and wd.text_art = 'jsonld'   then 'website_jsonld'
+             when wd_text.text is not null                              then 'website_seite'
              when kt.summary is not null and kt.summary <> ''           then 'karriere_summary' end as text_quelle,
         coalesce(kdt.veroeffentlicht_am, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date, fm.veroeffentlicht_am, vg.veroeffentlicht_am,
-                 hy.veroeffentlicht_am, ss.veroeffentlicht_am, ds.veroeffentlicht_am) as veroeffentlicht_roh,
+                 hy.veroeffentlicht_am, ss.veroeffentlicht_am, ds.veroeffentlicht_am, wd.veroeffentlicht_am) as veroeffentlicht_roh,
         s.erste_sichtung, s.letzte_sichtung,
         td.reposted                                                                     as ist_reposted,
         case when h.collision_code in ('adzuna', 'freelancermap', 'vergabe', 'hays', 'stepstone', 'derstandard') then null
@@ -153,7 +159,7 @@ basis as (
                         case when h.collision_code = 'freelancer' then 'freiberuflich' end,
                         case when h.collision_code = 'ted' or vg.art in ('ausschreibung', 'vorinformation') then 'projekt' end,
                         case when h.collision_code = 'freelancermap' then case when fm.vertragsart = 'employee_leasing' then 'befristet' else 'freiberuflich' end end,
-                        case when h.collision_code = 'hays' then 'freiberuflich' end, ss.vertragsart, ds.vertragsart)) as vertrag_roh,
+                        case when h.collision_code = 'hays' then 'freiberuflich' end, ss.vertragsart, ds.vertragsart, wd.employment_type)) as vertrag_roh,
         coalesce(t.is_remote, fd.norm_ist_remote,
                  case when fm.remote_prozent is not null then case when fm.remote_prozent >= 100 then 1 else 0 end else fm.ist_remote end,
                  case when hy.ist_remote = 1 or ss.homeoffice = 'ganz' or ds.ist_remote = 1 then 1 end,
@@ -164,8 +170,8 @@ basis as (
                  case when lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel, hy.titel, ss.titel, ds.titel)) like '%hybrid%' then 1 end) as ist_hybrid_roh,
         coalesce(oc.ort_stelle, case when oc.ohne_ort = 1 then fs.ort end)                                    as ort_roh,
         case when oc.ort_stelle is null and oc.ohne_ort = 1 and fs.plz is not null then fs.quelle else 'stelle' end as ort_quelle,
-        concat_ws(' ', az.location_area, kd.region, ds.region)                          as location_area,
-        coalesce(kd.plz, ds.plz, case when oc.ohne_ort = 1 then fs.plz end)                     as plz_roh,
+        concat_ws(' ', az.location_area, kd.region, ds.region, wd.region)               as location_area,
+        coalesce(kd.plz, ds.plz, wd.plz, case when oc.ohne_ort = 1 then fs.plz end)                     as plz_roh,
         coalesce(fd.norm_land, td.country_code, kd.land, case when te.place like '%AUT%' then 'AT' end, fm.land, case when vg.art <> 'zuschlag' then 'AT' end,
                  hy.land, ss.land, ds.land) as land_roh,
         coalesce(k.salary, fl.budget, fm.budget,
@@ -189,6 +195,7 @@ basis as (
     left join {{ ref('sat_stelle__theirstack') }} t        on t.hk_stelle = h.hk_stelle  and t.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__theirstack_detail') }} td on td.hk_stelle = h.hk_stelle and td.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__website') }} w           on w.hk_stelle = h.hk_stelle  and w.dss_is_current = 'Y'
+    left join {{ ref('sat_stelle__website_detail') }} wd   on wd.hk_stelle = h.hk_stelle and wd.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__freelancer') }} fl       on fl.hk_stelle = h.hk_stelle and fl.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__freelancer_detail') }} fd on fd.hk_stelle = h.hk_stelle and fd.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__adzuna') }} az           on az.hk_stelle = h.hk_stelle and az.dss_is_current = 'Y'
@@ -204,12 +211,12 @@ basis as (
         select coalesce(nullif(fd.norm_ort, ''), nullif(az.location_name, ''), nullif(kd.orte_text, ''), nullif(k.locations, ''), nullif(td.short_location, ''),
                         nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, ''),
                         nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end,
-                        nullif(hy.ort, ''), nullif(ss.ort, ''), nullif(ds.ort, '')) as ort_stelle,
+                        nullif(hy.ort, ''), nullif(ss.ort, ''), nullif(ds.ort, ''), wd.ort) as ort_stelle,
                case when coalesce(nullif(fd.norm_ort, ''), nullif(az.location_name, ''), nullif(kd.orte_text, ''), nullif(k.locations, ''), nullif(td.short_location, ''),
                                   nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, ''),
                         nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end,
-                        nullif(hy.ort, ''), nullif(ss.ort, ''), nullif(ds.ort, '')) is null
-                         and kd.plz is null and ds.plz is null and nullif(concat_ws(' ', az.location_area, kd.region, ds.region), '') is null
+                        nullif(hy.ort, ''), nullif(ss.ort, ''), nullif(ds.ort, ''), wd.ort) is null
+                         and kd.plz is null and ds.plz is null and wd.plz is null and nullif(concat_ws(' ', az.location_area, kd.region, ds.region, wd.region), '') is null
                          and coalesce(t.is_remote, fd.norm_ist_remote, 0) = 0
                          and h.collision_code not in ('freelancermap', 'hays') then 1 else 0 end as ohne_ort
     ) oc
@@ -230,6 +237,11 @@ basis as (
                    nullif(hy.beschreibung, '')) as text
         where hy.hk_stelle is not null
     ) hy_text
+    outer apply (   -- website: Seitentext erst ab dem Anzeigentitel
+        select case when wd.text_art = 'jsonld' then wd.beschreibung
+                    else substring(wd.beschreibung, nullif(charindex(left(w.title, 20), wd.beschreibung), 0), 15000) end as text
+        where wd.hk_stelle is not null
+    ) wd_text
     outer apply (   -- vergabe: beim Zuschlag zuerst der Anlass (wer, von wem, wie viel, bis wann), dann die Beschreibung
         select case when vg.art = 'zuschlag'
                     then concat_ws(char(10),
