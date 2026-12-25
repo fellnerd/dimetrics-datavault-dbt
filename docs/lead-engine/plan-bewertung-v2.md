@@ -25,6 +25,11 @@ Details: `collector/LANDING.md` im Repo `lead-engine`.
 | `website` | `payload.jobs[]` | zusätzlich `profile[]` (leer = ohne Treffer; ersetzt das Profil der Firma), `relevanz`, `detail` (quelle, beschreibung, date_posted, valid_through, employment_type, plz, ort, region) |
 | `website` | `payload` | `impressum` (fn, uid, plz, ort, firmenname, konzern_hinweis), `fremde_jobdomain`. Firmen „UNKNOWN“ (z. B. pewag.com, treibacher.com): Name aus `company.name` bzw. `impressum.firmenname` übernehmen |
 | `ted` | `payload.notices[]` | publication-number, notice-title, notice-type, buyer-name, buyer-city, publication-date, deadline-receipt-tender-date-lot, description-lot, place-of-performance, classification-cpv, links |
+| `freelancermap` (ab 25.12.2026) | `payload.items[]` | projekt_id, url, titel, beschreibung, firma, orte, branche, endkunde, bewerbung_pausiert, norm (veroeffentlicht_am, geaendert_am, ablauf_am, ort, land, ist_remote, remote_prozent, vertragsart, laufzeit_monate, start, budget). Je Begriff nur die neuesten Projekte |
+| `vergabe` (ab 25.12.2026) | `payload.notices[]` | vergabe_id, notice_version, art (ausschreibung, zuschlag, vorinformation), titel, beschreibung, auftraggeber, cpv, abgabefrist, veroeffentlicht_am, laufzeit_ende, wert, auftragnehmer[] (name, firmenbuchnummer, ort, natuerliche_person), ted_veroeffentlichungsnummer, url |
+| `hays` (ab 25.12.2026) | `payload.items[]` | projekt_id, url, titel, beschreibung, volltext, firma (immer Hays), ist_vermittler, orte, region, branche, norm (veroeffentlicht_am, ort, land, ist_remote, remote_prozent, vertragsart, laufzeit_monate, start). Contracting AT/DE, nur die neuesten Projekte |
+| `stepstone` (ab 25.12.2026) | `payload.items[]` | job_id, url, titel, anriss, beschreibung, firma, firma_id, anonym, orte, branche, treffer_art, norm (veroeffentlicht_am, ablauf_am, ort, land, ist_remote, homeoffice, vertragsart). Trefferlisten und Datei `details` mit denselben Feldern |
+| `derstandard` (ab 25.12.2026) | `payload.items[]` | stelle_id, url, titel, beschreibung, firma, orte, schlagworte, branchen, beschaeftigungsarten, norm (veroeffentlicht_am, geaendert_am, ablauf_am, ort, plz, region, land, ist_remote, homeoffice, vertragsart, gehalt_min, gehalt_intervall) |
 | `referenz_ort` | `payload.zeilen[]` | plz, ortschaft, gemeinde, gemeinde_kz, bezirk, bezirk_kz, bundesland, bundesland_kz (Statistik Austria, CC BY 4.0, monatlich) |
 
 ## Bewertungsmodell (Startwerte stehen im Blatt „Gewichte“)
@@ -34,21 +39,21 @@ Details: `collector/LANDING.md` im Repo `lead-engine`.
 | Typ | Woher | Typ-Punkte |
 | --- | --- | --- |
 | A1 Auftrag direkt | freelancer.at | 25 |
-| A2 Projekt über Vermittler | Vermittler-Stellen mit Vertragsart freiberuflich, Projekt, befristet, Werkvertrag; karriere Projektarbeit; TheirStack `__projekte` | 20 |
-| A3 Öffentliche Ausschreibung | TED | 20 |
+| A2 Projekt über Vermittler | freelancermap; Hays (Contracting); Vermittler-Stellen mit Vertragsart freiberuflich, Projekt, befristet, Werkvertrag; karriere Projektarbeit; TheirStack `__projekte` | 20 |
+| A3 Öffentliche Ausschreibung | TED, Vergabedaten (Art ausschreibung) | 20 |
 | B1 Überbrückungsbedarf | Firmenstelle im Thema mit Interim, Karenz, befristet, Elternzeit, `tage_online` > 45 oder neu ausgeschrieben | 15 |
 | B2 Bedarfssignal | Festanstellung im Thema | 8 |
-| C Partner | IT-Dienstleister oder Beratung sucht BI-/Data-Leute (Subunternehmer, wie ppmc) | 15 |
-| ausgeschlossen | Festanstellung über Vermittler, Sperrliste, Lead-Status beworben/kontaktiert/kein Fit/erledigt | – |
+| C Partner | IT-Dienstleister oder Beratung sucht BI-/Data-Leute (Subunternehmer, wie ppmc); Firma hat laut Vergabedaten einen öffentlichen Auftrag gewonnen | 15 |
+| ausgeschlossen | Festanstellung über Vermittler, Sperrliste, Lead-Status beworben/kontaktiert/kein Fit/erledigt; abgelaufene Ausschreibungen, Vorinformationen, Zuschläge ohne Firma oder älter als 30 Tage | – |
 
 ### Bausteine des Vorscores (0–100)
 
 | Baustein | Punkte | Regel |
 | --- | --- | --- |
-| Thema | 0–35 | je Thema der stärkste Begriff, Titel zählt doppelt (`titel_faktor`), Summe gedeckelt (`deckel`). Ohne Kernthema (Datenplattform, BI und Reporting, KI, Controlling) im Titel höchstens 20. Negativ-Begriffe zählen nur im Titel |
+| Thema | 0–35 | je Thema der stärkste Begriff, Titel zählt doppelt (`titel_faktor`), Summe gedeckelt (`deckel`). Ohne Kernthema (Datenplattform, BI und Reporting, KI, Controlling) im Titel höchstens 20 (auch bei A3: eine Regel, die zwei Daten-Begriffe im Text wie einen Titeltreffer zählt, hob am 25.12.2026 weder bei 162 TED- noch bei 63 Vergabe-Ausschreibungen eine an und wurde verworfen). Negativ-Begriffe zählen nur im Titel |
 | Typ | 0–25 | siehe Lead-Typen |
 | Region | 0–20 | Kärnten 20, remote 20, Steiermark/Salzburg/Osttirol 15, Oberösterreich/Nordtirol 8, Wien/NÖ/Burgenland/Vorarlberg 6 (+4 bei hybrid), DACH 3, unbekannt 5 |
-| Frische | 0–15 | nach Veröffentlichung: bis 3 Tage 15, bis 7 Tage 12, bis 14 Tage 8, bis 30 Tage 4, älter 0 |
+| Frische | 0–15 | nach Veröffentlichung: bis 3 Tage 15, bis 7 Tage 12, bis 14 Tage 8, bis 30 Tage 4, älter 0. Ausschreibungen mit Abgabefrist: abgelaufen 0; offen mindestens 15 (ab 14 Tagen Restzeit), 12 (ab 7) bzw. 8 |
 | Passung | 0–5 | Stundensatz ab 60 € oder Budget genannt 3, Firmengröße 20–500 2 |
 | Bonus | bis +15 | +5 lange offen (> 45 Tage) oder neu ausgeschrieben, +5 höchstens 3 Reaktionen, +5 zweite relevante Gelegenheit derselben Firma in 60 Tagen |
 | Abzug | bis −25 | −10 Konzern oder Konzerntochter, −15 Negativbegriff im Titel |

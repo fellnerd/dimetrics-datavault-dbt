@@ -2,16 +2,20 @@
     Business Vault (virtuell): bv_gelegenheit_score
     Grain: 1 Zeile je Cluster (bv_stelle_cluster, Repraesentant) = eine Gelegenheit. Alle Bausteine einzeln, Punkte aus ref_lead_engine__gewicht
            (Seed-Startwerte, ueberschrieben durch die Gewichte aus der Landing-Quelle suchprofil).
-    Lead-Typen: A1 freelancer.at | A3 TED-Ausschreibung | A2 Vermittler mit Vertragsart freiberuflich/projekt/befristet, karriere Projektarbeit, TheirStack __projekte |
-                C Partner (IT-Dienstleister/Beratung mit Themen-Treffer) | B1 Firmenstelle im Thema mit Interim/Karenz/Elternzeit/befristet,
+    Lead-Typen: A1 freelancer.at | A3 Ausschreibung (TED, Vergabedaten) | A2 freelancermap, hays, Vermittler mit Vertragsart freiberuflich/projekt/befristet, karriere Projektarbeit, TheirStack __projekte |
+                C Partner (IT-Dienstleister/Beratung mit Themen-Treffer, Auftragnehmer eines oeffentlichen Zuschlags) | B1 Firmenstelle im Thema mit Interim/Karenz/Elternzeit/befristet,
                 > 45 Tage online oder neu ausgeschrieben | B2 sonst.
     ist_konzern: Mitarbeiter > Schwelle, Konzernhinweis oder fremde Jobdomain aus dem Impressum.
-    Ausgeschlossen (bleibt mit Kennzeichen in der Tabelle): Festanstellung ueber Vermittler. Lead-Status und Sperrliste folgen mit Phase B.
+    Ausgeschlossen (bleibt mit Kennzeichen in der Tabelle): Festanstellung ueber Vermittler, Sperrliste, Lead-Status, abgelaufene Ausschreibungen (Abgabefrist
+                vor heute), Vorinformationen, Zuschlaege ohne Firma als Auftragnehmer oder mit Veroeffentlichung vor mehr als 30 Tagen.
+    Frische bei Ausschreibungen mit bekannter Abgabefrist (frist_am des Clusters): abgelaufen 0; offen zaehlt der hoehere Wert aus Alter der Veroeffentlichung und
+                Restlaufzeit (ab 14 Tagen wie 'bis_3_tage', ab 7 wie 'bis_7_tage', sonst 'bis_14_tage'). Alle anderen: nur das Alter der Veroeffentlichung.
     Typ- und Region-Punkte gibt es nur, wenn ein Kernthema (Datenplattform, BI und Reporting, KI, Controlling) im Titel trifft; ein
     Negativbegriff im Titel nimmt sie ebenfalls (zusaetzlich zum Abzug).
     Passung Firmengroesse: 20-500 Mitarbeiter oder Groessenklasse klein/mittel (Jahresabschluss, Firmenbuch); Konzern/gross bleibt neutral (nur der Konzern-Abzug).
     Hybrid-Bonus: wenn hybrid und die Region unter 10 Punkten liegt (Gewichte-Blatt).
     Bausteine: p_thema (0-35), p_typ, p_region (0-20; bei Ersatz-Ort (ort_quelle impressum, firmenbuch_sitz) halbiert), p_frische (0-15), p_passung (0-5), p_bonus (bis +15), p_abzug (Konzern, Negativbegriff, Personalvermittlung, Einsteiger-Titel, Fremdsystem, fremde Rolle); vorscore = Summe, bei KI ohne Datenbezug gedeckelt (parameter ki_ohne_daten_max).
+    Version: 2026-12-25 V1.4 Quellen freelancermap und vergabe: Lead-Typen, Vorinformationen, alte Zuschlaege und abgelaufene Ausschreibungen ausgeschlossen
     Version: 2026-12-25 V1.3 Abzug fremde Rolle; Frische bei Ausschreibungen nach Abgabefrist
     Version: 2026-11-06 V1.2 Vorscore bei 100 gekappt
     Version: 2026-11-04 V1.1 Abzuege Personalvermittlung/Einsteiger/Fremdsystem, Deckel fuer KI ohne Datenbezug (Befund KI-Lauf ki-20261104T0532)
@@ -71,15 +75,15 @@ punkte as (
                           / case when b.ort_quelle in ('impressum', 'firmenbuch_sitz') then 2 else 1 end   -- Ersatz-Ort (Impressum, Firmenbuch-Sitz): halbe Regionspunkte
                 end as int) as p_region,
            -- Frische; Ausschreibungen mit Abgabefrist: abgelaufen 0, offen mindestens nach Restlaufzeit (ab 14 Tagen wie 'bis_3_tage', ab 7 wie 'bis_7_tage', sonst 'bis_14_tage')
-           cast(case when b.frist < cast(getdate() as date) then 0
+           cast(case when b.frist_am < cast(getdate() as date) then 0
                      else (select max(v.x) from (values (coalesce((select g.punkte from {{ ref('ref_lead_engine__gewicht') }} g where g.bereich = 'frische' and g.schluessel =
                     case when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 7 then 'bis_7_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 14 then 'bis_14_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 30 then 'bis_30_tage' else 'aelter' end), 0)),
-                                  (case when datediff(day, cast(getdate() as date), b.frist) >= 14 then p.f_hoch
-                                        when datediff(day, cast(getdate() as date), b.frist) >= 7 then p.f_mittel
-                                        when b.frist is not null then p.f_knapp end)) v(x)) end as int) as p_frische,
+                                  (case when datediff(day, cast(getdate() as date), b.frist_am) >= 14 then p.f_hoch
+                                        when datediff(day, cast(getdate() as date), b.frist_am) >= 7 then p.f_mittel
+                                        when b.frist_am is not null then p.f_knapp end)) v(x)) end as int) as p_frische,
            cast(case when b.stundensatz_min >= 60 or b.budget_text is not null then p.p_stundensatz else 0 end
               + case when b.mitarbeiter between 20 and 500 or b.groessenklasse_code in ('K', 'M') then p.p_groesse else 0 end as int) as p_passung,
            cast(case when b.tage_online > p.s_lange_offen or b.ist_reposted = 1 then p.b_lange_offen else 0 end
@@ -103,7 +107,12 @@ markiert as (
            ls.status                                                   as status_roh,
            ls.datum                                                    as status_am,
            sp.sperr_grund,
-           case when p.lead_typ is null then 'Festanstellung ueber Vermittler'
+           case when p.vergabe_art = 'vorinformation' then 'Vorinformation, noch keine Ausschreibung'
+                when p.vergabe_art = 'zuschlag' and p.master_firma_bk is null then 'Zuschlag ohne Firma als Auftragnehmer'
+                when p.vergabe_art = 'zuschlag' and p.veroeffentlicht_am < dateadd(day, -30, cast(getdate() as date)) then 'Zuschlag aelter als 30 Tage'
+                when p.quelle = 'vergabe' and p.lead_typ is null then 'Vergabedaten: unbekannte Art'
+                when p.lead_typ = 'A3' and p.frist_am < cast(getdate() as date) then 'Ausschreibung abgelaufen'
+                when p.lead_typ is null then 'Festanstellung ueber Vermittler'
                 when sp.master_firma_bk is not null then 'Sperrliste: ' + coalesce(sp.sperr_grund, 'gesperrt')
                 when ls.status in ('beworben', 'kontaktiert', 'kein fit', 'erledigt') then 'Lead-Status: ' + ls.status
            end                                                         as ausschluss_grund_neu
@@ -134,6 +143,7 @@ select
         case when ist_remote = 1 then 'remote' else coalesce(nullif(region_gruppe, 'unbekannt'), 'Region unbekannt') end,
         case when veroeffentlicht_am is not null then
              case when datediff(day, veroeffentlicht_am, cast(getdate() as date)) <= 0 then 'heute' else 'vor ' + cast(datediff(day, veroeffentlicht_am, cast(getdate() as date)) as varchar(10)) + ' Tagen' end end,
+        case when lead_typ = 'A3' and frist_am is not null then 'Abgabefrist ' + convert(varchar(10), frist_am, 104) end,
         case when reaktionen is not null then cast(reaktionen as varchar(10)) + ' Reaktionen' end,
         case when ist_konzern = 1 then 'Konzern' end,
         case when negativ_titel = 1 then 'Negativbegriff im Titel' end,
@@ -144,5 +154,5 @@ select
         case when ki_ohne_daten = 1 then 'KI ohne Datenbezug (Vorscore gedeckelt)' end) as begruendung_kurz,
     titel, text, text_quelle, url, veroeffentlicht_am, datum_geschaetzt, erste_sichtung, letzte_sichtung, tage_online,
     vertragsart, ist_remote, ist_hybrid, ort, ort_quelle, bundesland, land, region_gruppe, plz,
-    master_firma_bk, firma_name, ist_vermittler, mitarbeiter, branche, technologien, budget_text, stundensatz_min, reaktionen, ist_online
+    master_firma_bk, firma_name, ist_vermittler, mitarbeiter, branche, technologien, budget_text, stundensatz_min, reaktionen, ist_online, frist_am
 from markiert

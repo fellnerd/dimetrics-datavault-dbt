@@ -8,6 +8,7 @@
     Schluessel: firma_id (varchar, Hash des Masters); PK-Index, dazu Index auf bester_vorscore.
     Quellen: bv_gelegenheit_score, bv_stelle_cluster, bv_stelle_thema, Firmenbuch-Satelliten
     Version: 2026-11-04 V1.0 Aus lead_firmen_v (V1.0) als Tabelle materialisiert
+    Version: 2026-12-25 V1.2 fn auch aus den Vergabedaten (Auftragnehmer eines Zuschlags), wenn das Firmenbuch keine liefert
     Version: 2026-11-04 V1.1 ist_personalvermittlung (Merkmal der Firma, nicht in der View)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
@@ -64,12 +65,13 @@ regionen as (
 
 firmenbuch as (   -- FN, Rechtsform, Sitz und juengstes Firmenbuch-Signal je Master (ueber alle Firmen des Masters)
     select f.master_firma_bk,
-           min(fb.fn) as fn, min(fb.rechtsform) as rechtsform, min(fb.sitz) as sitz,
+           coalesce(min(fb.fn), min(vf.firmenbuchnummer)) as fn, min(fb.rechtsform) as rechtsform, min(fb.sitz) as sitz,
            max(ev.letzte_veraenderung_am) as letzte_veraenderung_am,
            max(case when ev.letzte_veraenderung_am is not null then concat(ev.letzte_art, ' am ', convert(varchar(10), ev.letzte_veraenderung_am, 23), ' (', ev.anzahl_veraenderungen, ' im Zeitraum ', ev.zeitraum_von, ' bis ', ev.zeitraum_bis, ')') end) as ereignis_text
     from {{ ref('bv_firma_same_as') }} f
     left join {{ ref('sat_firma__firmenbuch') }} fb on fb.hk_firma = f.hk_firma and fb.dss_is_current = 'Y'
     left join {{ ref('sat_firma__firmenbuch_ereignis') }} ev on ev.hk_firma = f.hk_firma and ev.dss_is_current = 'Y'
+    left join {{ ref('sat_firma__vergabe') }} vf on vf.hk_firma = f.hk_firma and vf.dss_is_current = 'Y'
     where f.master_firma_bk in (select master_firma_bk from je_firma)
     group by f.master_firma_bk
 ),

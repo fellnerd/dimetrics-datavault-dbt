@@ -220,3 +220,78 @@ models:
     description: "Base-Tabelle (incremental): aufrechte Funktionen mit Personen (ohne Geburtsdatum) je Lauf, FN, Funktion und Personennummer."
   - name: base_lead_engine__firmenbuch_funktion_firma
     description: "Sicht: Funktionen des jüngsten Auszugs je FN, zugeordnet zu den Firmen der Lead-Engine über sichere Zuordnungen."
+
+  - name: stg_lead_engine__freelancermap_stelle
+    description: "Staging freelancermap.de (Lead-Engine): Projekt je Lauf, nur neue Läufe (Delta). BK Stelle = Projekt-ID, BK Firma = normierter Name des Anbieters ('-1' ohne Namen)."
+    columns: *stg_stelle_columns
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_id, stelle_bk]
+  - name: stg_lead_engine__freelancermap_stelle__firma
+    description: "FK-Staging: Firma (Anbieter) aus freelancermap-Projekten, je Firma und Lauf dedupliziert."
+    columns: *stg_firma_columns
+  - name: base_lead_engine__freelancermap_stelle
+    description: "Base-Tabelle (incremental): freelancermap-Projekte aus payload.items, eine Zeile je Lauf und Projekt-ID, query_ids/profil_ids je Lauf."
+  - name: base_lead_engine__freelancermap_stelle_delta
+    description: "Delta-View: nur Läufe, die der Vault noch nicht verarbeitet hat."
+
+  - name: stg_lead_engine__vergabe_stelle
+    description: "Staging Vergabedaten (Lead-Engine): Bekanntmachung je Lauf, bei Zuschlägen je Auftragnehmer, nur neue Läufe (Delta). BK Stelle = vergabe_id (Zuschlag: vergabe_id|zuschlag|firma_bk), BK Firma = FN oder normierter Name des Auftragnehmers, sonst '-1'."
+    columns: *stg_stelle_columns
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_id, stelle_bk]
+  - name: stg_lead_engine__vergabe_stelle__firma
+    description: "FK-Staging: Auftragnehmer aus Zuschlägen (nur Firmen, keine natürlichen Personen), je Firma und Lauf dedupliziert."
+    columns: *stg_firma_columns
+  - name: base_lead_engine__vergabe_stelle
+    description: "Base-Tabelle (incremental): Vergabe-Bekanntmachungen aus payload.notices (ausschreibung, zuschlag, vorinformation). Namen natürlicher Personen werden hier verworfen."
+  - name: base_lead_engine__vergabe_stelle_delta
+    description: "Delta-View: nur Läufe, die der Vault noch nicht verarbeitet hat."
+
+  - name: stg_lead_engine__hays_stelle
+    description: "Staging Hays (Lead-Engine): Projekt je Lauf, nur neue Läufe (Delta). BK Stelle = Projekt-ID (mit Schrägstrich), BK Firma = normierter Name ('hays')."
+    columns: *stg_stelle_columns
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_id, stelle_bk]
+  - name: stg_lead_engine__hays_stelle__firma
+    description: "FK-Staging: Firma aus Hays-Projekte, je Firma und Lauf dedupliziert."
+    columns: *stg_firma_columns
+  - name: base_lead_engine__hays_stelle
+    description: "Base-Tabelle (incremental): Hays-Projekte aus payload.items, eine Zeile je Lauf und ID, query_ids/profil_ids je Lauf."
+  - name: base_lead_engine__hays_stelle_delta
+    description: "Delta-View: nur Läufe, die der Vault noch nicht verarbeitet hat."
+
+  - name: stg_lead_engine__stepstone_stelle
+    description: "Staging StepStone.at (Lead-Engine): Anzeige je Lauf, nur neue Läufe (Delta). BK Stelle = job_id, BK Firma = normierter Name ('-1' anonym)."
+    columns: *stg_stelle_columns
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_id, stelle_bk]
+  - name: stg_lead_engine__stepstone_stelle__firma
+    description: "FK-Staging: Firma aus StepStone-Anzeigen, je Firma und Lauf dedupliziert."
+    columns: *stg_firma_columns
+  - name: base_lead_engine__stepstone_stelle
+    description: "Base-Tabelle (incremental): StepStone-Anzeigen aus payload.items, eine Zeile je Lauf und ID, query_ids/profil_ids je Lauf."
+  - name: base_lead_engine__stepstone_stelle_delta
+    description: "Delta-View: nur Läufe, die der Vault noch nicht verarbeitet hat."
+
+  - name: stg_lead_engine__derstandard_stelle
+    description: "Staging derStandard Jobs (Lead-Engine): Anzeige je Lauf, nur neue Läufe (Delta). BK Stelle = stelle_id, BK Firma = normierter Name ('-1' ohne Namen)."
+    columns: *stg_stelle_columns
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [run_id, stelle_bk]
+  - name: stg_lead_engine__derstandard_stelle__firma
+    description: "FK-Staging: Firma aus derStandard-Anzeigen, je Firma und Lauf dedupliziert."
+    columns: *stg_firma_columns
+  - name: base_lead_engine__derstandard_stelle
+    description: "Base-Tabelle (incremental): derStandard-Anzeigen aus payload.items, eine Zeile je Lauf und ID, query_ids/profil_ids je Lauf."
+  - name: base_lead_engine__derstandard_stelle_delta
+    description: "Delta-View: nur Läufe, die der Vault noch nicht verarbeitet hat."
