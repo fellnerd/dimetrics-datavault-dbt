@@ -19,7 +19,12 @@ from m
 where m.art = 'beispiel'
   and not exists (select 1 from {{ source('steuerung', 'gelegenheit_status') }} s
                   left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
-                  where concat('b-', coalesce(kz.gelegenheit_id, s.gelegenheit_id)) = m.massstab_id{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+                  where concat('b-', coalesce(kz.gelegenheit_id, s.gelegenheit_id)) = m.massstab_id
+                    -- der juengste Status, falls alte und heutige ID einen haben
+                    and not exists (select 1 from {{ source('steuerung', 'gelegenheit_status') }} n
+                                    left join {{ ref('lead_gelegenheit_kennung') }} kn on kn.alt_gelegenheit_id = n.gelegenheit_id
+                                    where concat('b-', coalesce(kn.gelegenheit_id, n.gelegenheit_id)) = m.massstab_id
+                                      and n.geaendert_am > s.geaendert_am{{ lead_engine_standard_profil('n', 'gelegenheit_status') }}){{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
                     and (   (m.entscheidung = 'passt' and s.status in ('interessant', 'beworben', 'kontaktiert'))
                          or (m.entscheidung = 'passt_nicht' and s.status = 'kein_fit'{% if lead_engine_hat_spalte('gelegenheit_status', 'grund_art') %}
                              and coalesce(s.grund_art, '') not in ('vergeben', 'keine_zeit'){% endif %})))

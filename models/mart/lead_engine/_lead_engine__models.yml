@@ -125,7 +125,7 @@ models:
         data_tests: [not_null]
 
   - name: lead_gelegenheit_kennung
-    description: "Tabelle (Tageslauf): alte gelegenheit_id mit KI-Urteil und die heutige gelegenheit_id (Master der Firma gewechselt). Nur eindeutige Zuordnungen. Die Views lesen die Urteile darüber."
+    description: "Tabelle (Tageslauf): alte gelegenheit_id mit KI-Urteil oder Status im Board und die heutige gelegenheit_id (Master der Firma gewechselt). Nur eindeutige Zuordnungen. Die Views lesen die Urteile darüber."
     columns:
       - name: alt_gelegenheit_id
         data_tests: [not_null, unique]
@@ -488,7 +488,7 @@ models:
       - name: entschieden_am
         description: "Zeitpunkt (UTC), seit dem die Entscheidung gilt. Leer beim Kurztext."
       - name: stand
-        description: "Stand des Maßstabs (yyyymmddThhmmss, UTC), in jeder Zeile gleich: jüngste Änderung über alle Einträge. Beim Urteil als massstab_stand mitschreiben."
+        description: "Stand des Maßstabs (yyyymmddThhmmss.mmm, UTC), in jeder Zeile gleich: jüngste Änderung über alle Entscheidungen und den Kurztext. Beim Urteil als massstab_stand mitschreiben."
         data_tests: [not_null]
 
   - name: lead_kontakt_offen_v

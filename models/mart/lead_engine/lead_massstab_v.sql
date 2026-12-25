@@ -18,7 +18,8 @@
     ist_widerspruch: passt und KI X, oder passt_nicht und KI A oder B.
     grund (nur passt_nicht): Text zu grund_art; ohne grund_art und bei 'anderes' der Freitext. grund_art gibt es ab Board-Migration 011.
     kurztext: nur mit Tabelle steuerung.profil_kurztext (Board-Migration 012). Nach jeder der Migrationen ist ein dbt-Lauf noetig.
-    stand (varchar(20), in jeder Zeile gleich): juengste Aenderung (geaendert_am, auch Notiz) ueber alle Eintraege als yyyymmddThhmmss.
+    stand (varchar(20), in jeder Zeile gleich): juengste Aenderung (geaendert_am, auch Notiz) ueber alle Statuszeilen
+      des Profils, auch nicht ausgewaehlte, und den Kurztext als yyyymmddThhmmss.mmm. Geaenderte Anzeigentexte aendern ihn nicht.
       Keine Zeile = Grundmassstab.
     Nie ausgegeben: notiz, Ansprechpersonen, geaendert_von.
     Quellen: bv_gelegenheit_score, lead_gelegenheit_kennung, landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, steuerung.profil_kurztext (live)
@@ -113,21 +114,30 @@ eintraege as (
                                            else a.grund end end as nvarchar(300))       as grund,
            cast(a.ki_einstufung as char(1))                                             as ki_einstufung,
            a.ist_widerspruch,
-           cast(a.entschieden_am as datetime2(3))                                       as entschieden_am,
-           cast(a.geaendert_am as datetime2(3))                                         as geaendert_am
+           cast(a.entschieden_am as datetime2(3))                                       as entschieden_am
     from auswahl a
 {%- if mit_kurztext %}
     union all
     select cast('kurztext' as varchar(50)), cast('kurztext' as varchar(10)), 0,
            cast(null as nvarchar(1000)), cast(k.kurztext as nvarchar(4000)),
            cast(null as varchar(2)), cast(null as varchar(12)), cast(null as nvarchar(300)), cast(null as char(1)),
-           0, cast(null as datetime2(3)), cast(k.geaendert_am as datetime2(3))
+           0, cast(null as datetime2(3))
     from {{ source('steuerung', 'profil_kurztext') }} k
     where k.profil = 'data-und-bi'
 {%- endif %}
+),
+
+letzte as (
+    select max(x.geaendert_am) as geaendert_am
+    from (select geaendert_am from aktuell
+{%- if mit_kurztext %}
+          union all
+          select k.geaendert_am from {{ source('steuerung', 'profil_kurztext') }} k where k.profil = 'data-und-bi'
+{%- endif %}) x
 )
 
 select
-    massstab_id, art, rang, titel, text, lead_typ, entscheidung, grund, ki_einstufung, ist_widerspruch, entschieden_am,
-    cast(replace(replace(convert(varchar(19), max(geaendert_am) over (), 126), '-', ''), ':', '') as varchar(20)) as stand
-from eintraege
+    e.massstab_id, e.art, e.rang, e.titel, e.text, e.lead_typ, e.entscheidung, e.grund, e.ki_einstufung, e.ist_widerspruch, e.entschieden_am,
+    cast(replace(replace(convert(varchar(23), cast(l.geaendert_am as datetime2(3)), 126), '-', ''), ':', '') as varchar(20)) as stand
+from eintraege e
+cross join letzte l
