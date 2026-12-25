@@ -19,6 +19,7 @@
     Version: 2026-12-20 V1.2 firma_id ergaenzt (Schluessel zu lead_firmen_v fuer das Lead Engine Board)
     Version: 2026-12-25 V1.3 Status live aus dem Board, neue Spalte ist_firma_gesperrt
     Version: 2026-12-25 V1.4 neue Spalten gefunden_am und ki_erstbewertet_am (am Ende)
+    Version: 2026-12-25 V1.5 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -26,7 +27,7 @@ with ki as (   -- juengstes KI-Urteil je Gelegenheit, live aus der Eingangstabel
     select x.*
     from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn,
                  min(k.bewertet_am) over (partition by k.gelegenheit_id) as erstbewertet_am
-          from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k) x
+          from {{ lead_engine_ki_urteile() }} k) x
     where x.rn = 1
 )
 

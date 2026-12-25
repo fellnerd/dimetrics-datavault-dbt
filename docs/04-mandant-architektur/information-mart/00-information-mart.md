@@ -18,6 +18,10 @@ Star Schemas je Domäne — Kopien aus `design/mart/er-mart-<domain>.mmd`. Muste
 |--------|--------|----------|--------------------|
 | <Domäne> | `mart_<domain>` | *(Diagramm verlinken)* | `<gruppen-prefix>-<bereich>-ro` |
 
+## Lead-Engine: KI-Urteil bei geänderter gelegenheit_id
+
+Die `gelegenheit_id` im Standardprofil hängt am Firmen-Master und ändert sich, sobald die Firma Domain oder Firmenbuchnummer bekommt. `lead_gelegenheit_kennung` ordnet alte IDs mit Urteil eindeutig der heutigen ID zu; die Views lesen die Urteile darüber (`lead_engine_ki_urteile`), es gilt das jüngste über alte und neue ID.
+
 ## Lead-Engine: Suchprofile je Benutzer
 
 Die bestehende Pipeline gehört zum Standardprofil `data-und-bi`. Weitere Profile (`steuerung.profil`, Board-Migration 005) haben einen eigenen Weg auf demselben Business Vault.

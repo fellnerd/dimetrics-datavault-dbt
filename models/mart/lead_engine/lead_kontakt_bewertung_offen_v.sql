@@ -12,6 +12,7 @@
     Version: 2026-12-25 V1.2 Einzelpruefung aus dem Board: auftrag_id, auftrag_hinweis, grund
     Version: 2026-12-25 V1.0 Erste Fassung
              2026-12-25 V1.1 firma_name mit Rueckfall auf den Kontakt, standort, beleg_stand, Merkliste
+    Version: 2026-12-25 V1.3 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -21,7 +22,7 @@
 with ki as (   -- juengstes Urteil je Gelegenheit, live
     select x.gelegenheit_id, x.ki_anlass, x.ki_begruendung
     from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn
-          from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k) x
+          from {{ lead_engine_ki_urteile() }} k) x
     where x.rn = 1
 ){% if mit_auftraegen %},
 
