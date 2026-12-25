@@ -33,3 +33,17 @@ Die bestehende Pipeline gehört zum Standardprofil `data-und-bi`. Weitere Profil
 - Stellen, deren Sichtungen ausschließlich `p-…`-Profile nennen, sind im Standardprofil ausgeschlossen.
 - Neue oder geänderte Profile wirken auf die Tabellen erst mit dem nächsten dbt-Lauf; Status, Urteile und Firmensperre sind live.
 - Vor Migration 005 bleiben die Profil-Objekte leer. Nach der Migration ist ein dbt-Lauf nötig (Profil-Filter in den Alt-Views).
+
+## Lead-Engine: gemeinsamer Bewertungsmaßstab
+
+`mart_lead_engine.lead_massstab_v` lesen beide KI-Bewertungen (Morgen und Mittag) vor der Arbeitsliste. Nur Profil `data-und-bi`.
+
+| Zeile (`art`) | Herkunft |
+|---|---|
+| `kurztext` | freigegebener Text aus `steuerung.profil_kurztext` (ab Board-Migration 012) |
+| `beispiel` | höchstens 20 Entscheidungen aus `steuerung.gelegenheit_status`, je Seite 10 mit Auffüllen, Widersprüche zuerst |
+
+- Wahrheit sind nur Entscheidungen von Personen; `vergeben` und `keine_zeit` sagen nichts über die Passung und zählen nicht.
+- `ki_einstufung` ist das letzte Urteil vor der Entscheidung. Deren Zeitpunkt kommt aus der Historie der temporalen Tabelle.
+- Beispiele gibt es nur, solange `lead_gelegenheiten` die Gelegenheit enthält.
+- Jedes Urteil vermerkt `stand` als `massstab_stand` in `landing.lead_engine_ki_bewertung`. Ohne Zeilen gilt der Grundmaßstab.

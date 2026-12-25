@@ -14,7 +14,9 @@ sources:
       - name: profil
         description: Suchprofile je Benutzer (Board-Migration 005). profil 'data-und-bi' ist das Standardprofil (bestehende Pipeline). Fehlt die Tabelle, bleiben die Profil-Modelle leer.
       - name: gelegenheit_status
-        description: Status je Gelegenheit (neu, interessant, beworben, kontaktiert, spaeter, kein_fit, erledigt), Wiedervorlage, Notiz
+        description: Status je Gelegenheit (neu, interessant, beworben, kontaktiert, spaeter, kein_fit, erledigt), Wiedervorlage, Notiz; ab Board-Migration 011 grund_art
+      - name: profil_kurztext
+        description: Freigegebener Kurztext je Suchprofil (Board-Migration 012). Fehlt die Tabelle, liefert lead_massstab_v keine Kurztext-Zeile.
       - name: firma_status
         description: Status je Firma (zielfirma, beobachten, gesperrt), gesperrt_bis leer = unbefristet
       - name: ki_auftrag
@@ -39,6 +41,8 @@ sources:
       - name: lead_engine_ki_bewertung
         description: Eingang der KI-Bewertung (Skill lead-bewertung schreibt ueber den MCP, nur Einfuegen); angelegt vom on-run-start-Hook lead_engine_ki_bewertung_tabelle
         columns:
+          - name: massstab_stand
+            description: stand aus lead_massstab_v, mit dem bewertet wurde; leer ohne Massstab (Grundmassstab) und bei aelteren Urteilen
           - name: bewertung_id
             data_tests: [unique, not_null]
           - name: gelegenheit_id
