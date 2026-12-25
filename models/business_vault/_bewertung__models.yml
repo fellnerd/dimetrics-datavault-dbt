@@ -37,7 +37,7 @@ models:
       - name: cluster_key
         data_tests: [not_null]
   - name: bv_gelegenheit_score
-    description: "Eine Zeile je Cluster: Lead-Typ, alle Bausteine einzeln, Vorscore, Begründung. Ausgeschlossene bleiben mit Kennzeichen. Abzüge für Personalvermittlung (B1/B2/C), Einsteiger-Titel und Fremdsysteme; KI ohne Datenbezug (kein Treffer in Datenplattform, BI und Reporting oder Microsoft-Stack) ist auf ki_ohne_daten_max gedeckelt. Zusätzliche Abzüge für fremde Rolle im Titel (rolle_fremd) und Konzern bei Typ B (konzern_typ_b); bei Ausschreibungen richtet sich die Frische nach der Abgabefrist (abgelaufen = 0)."
+    description: "Eine Zeile je Cluster: Lead-Typ, alle Bausteine einzeln, Vorscore, Begründung. Ausgeschlossene bleiben mit Kennzeichen. Abzüge für Personalvermittlung (B1/B2/C), Einsteiger-Titel und Fremdsysteme; KI ohne Datenbezug (kein Treffer in Datenplattform, BI und Reporting oder Microsoft-Stack) ist auf ki_ohne_daten_max gedeckelt. Zusätzlicher Abzug für fremde Rolle im Titel (rolle_fremd); bei Ausschreibungen richtet sich die Frische nach der Abgabefrist (abgelaufen = 0)."
     columns:
       - name: cluster_key
         data_tests: [not_null, unique]

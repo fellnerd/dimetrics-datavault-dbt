@@ -11,8 +11,8 @@
     Negativbegriff im Titel nimmt sie ebenfalls (zusaetzlich zum Abzug).
     Passung Firmengroesse: 20-500 Mitarbeiter oder Groessenklasse klein/mittel (Jahresabschluss, Firmenbuch); Konzern/gross bleibt neutral (nur der Konzern-Abzug).
     Hybrid-Bonus: wenn hybrid und die Region unter 10 Punkten liegt (Gewichte-Blatt).
-    Bausteine: p_thema (0-35), p_typ, p_region (0-20; bei Ersatz-Ort (ort_quelle impressum, firmenbuch_sitz) halbiert), p_frische (0-15), p_passung (0-5), p_bonus (bis +15), p_abzug (Konzern, Negativbegriff, Personalvermittlung, Einsteiger-Titel, Fremdsystem, fremde Rolle, Konzern bei Typ B zusaetzlich); vorscore = Summe, bei KI ohne Datenbezug gedeckelt (parameter ki_ohne_daten_max).
-    Version: 2026-12-25 V1.3 Abzug fremde Rolle und Konzern bei Typ B; Frische bei Ausschreibungen nach Abgabefrist
+    Bausteine: p_thema (0-35), p_typ, p_region (0-20; bei Ersatz-Ort (ort_quelle impressum, firmenbuch_sitz) halbiert), p_frische (0-15), p_passung (0-5), p_bonus (bis +15), p_abzug (Konzern, Negativbegriff, Personalvermittlung, Einsteiger-Titel, Fremdsystem, fremde Rolle); vorscore = Summe, bei KI ohne Datenbezug gedeckelt (parameter ki_ohne_daten_max).
+    Version: 2026-12-25 V1.3 Abzug fremde Rolle; Frische bei Ausschreibungen nach Abgabefrist
     Version: 2026-11-06 V1.2 Vorscore bei 100 gekappt
     Version: 2026-11-04 V1.1 Abzuege Personalvermittlung/Einsteiger/Fremdsystem, Deckel fuer KI ohne Datenbezug (Befund KI-Lauf ki-20261104T0532)
     Materialisierung: Tabelle (statt View): lead_gelegenheiten_v und lead_firmen_v lesen sie mehrfach, als View waere jede Abfrage zu teuer.
@@ -36,7 +36,6 @@ with par as (   -- skalare Parameter aus den Gewichten
         max(case when bereich = 'abzug'   and schluessel = 'einsteiger_im_titel'   then punkte end) as a_einsteiger,
         max(case when bereich = 'abzug'   and schluessel = 'fremdsystem'           then punkte end) as a_fremd,
         max(case when bereich = 'abzug'   and schluessel = 'rolle_fremd'           then punkte end) as a_rolle,
-        max(case when bereich = 'abzug'   and schluessel = 'konzern_typ_b'         then punkte end) as a_konzern_b,
         max(case when bereich = 'frische' and schluessel = 'bis_3_tage'            then punkte end) as f_hoch,
         max(case when bereich = 'frische' and schluessel = 'bis_7_tage'            then punkte end) as f_mittel,
         max(case when bereich = 'frische' and schluessel = 'bis_14_tage'           then punkte end) as f_knapp,
@@ -91,9 +90,7 @@ punkte as (
               + case when b.ist_personalvermittlung = 1 and b.lead_typ in ('B1', 'B2', 'C') then p.a_vermittler else 0 end
               + case when b.einsteiger_titel = 1 and b.negativ_titel = 0 then p.a_einsteiger else 0 end   -- praktikum/lehrling stehen schon als Negativbegriff
               + case when b.fremdsystem = 1 then p.a_fremd else 0 end
-              + case when b.rolle_fremd = 1 then p.a_rolle else 0 end
-              + case when b.lead_typ in ('B1', 'B2') and (b.mitarbeiter > p.s_konzern or b.konzern_hinweis is not null or b.fremde_jobdomain is not null)
-                     then p.a_konzern_b else 0 end as int) as p_abzug,
+              + case when b.rolle_fremd = 1 then p.a_rolle else 0 end as int) as p_abzug,
            p.s_ki_max as ki_max,
            cast(case when b.mitarbeiter > p.s_konzern or b.konzern_hinweis is not null or b.fremde_jobdomain is not null then 1 else 0 end as int) as ist_konzern
     from basis b
