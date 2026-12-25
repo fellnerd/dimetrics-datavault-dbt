@@ -9,13 +9,19 @@ models:
       - name: master_firma_bk
         data_tests: [not_null]
   - name: bv_stelle_text
-    description: "Hilfstabelle: Titel und Text je Stelle normalisiert (für bv_stelle_thema)."
+    description: "Hilfstabelle: Titel und Text je Stelle normalisiert (für bv_stelle_thema). Bei TED zählt nur der Titel hinter Land und CPV-Bezeichnung."
     columns:
       - name: hk_stelle
         data_tests: [not_null, unique]
   - name: bv_stelle_merkmale
     description: "Eine Zeile je Stelle, aktueller Stand: Text, Veröffentlichung, Vertragsart, Region, Firma/Master, Budget, Reaktionen."
     columns:
+      - name: titel_roh
+        description: "Titel wie von der Quelle; Grundlage des Cluster-Schlüssels (gelegenheit_id bleibt dadurch stabil)."
+      - name: titel
+        description: "Anzeigetitel: bei Website-Stellen ohne die nach dem Geschlechtszusatz angeklebten Zusätze."
+      - name: frist
+        description: "Abgabefrist der Ausschreibung (nur TED), sonst NULL."
       - name: hk_stelle
         data_tests: [not_null, unique]
   - name: bv_stelle_thema
@@ -31,7 +37,7 @@ models:
       - name: cluster_key
         data_tests: [not_null]
   - name: bv_gelegenheit_score
-    description: "Eine Zeile je Cluster: Lead-Typ, alle Bausteine einzeln, Vorscore, Begründung. Ausgeschlossene bleiben mit Kennzeichen. Abzüge für Personalvermittlung (B1/B2/C), Einsteiger-Titel und Fremdsysteme; KI ohne Datenbezug (kein Treffer in Datenplattform, BI und Reporting oder Microsoft-Stack) ist auf ki_ohne_daten_max gedeckelt."
+    description: "Eine Zeile je Cluster: Lead-Typ, alle Bausteine einzeln, Vorscore, Begründung. Ausgeschlossene bleiben mit Kennzeichen. Abzüge für Personalvermittlung (B1/B2/C), Einsteiger-Titel und Fremdsysteme; KI ohne Datenbezug (kein Treffer in Datenplattform, BI und Reporting oder Microsoft-Stack) ist auf ki_ohne_daten_max gedeckelt. Zusätzliche Abzüge für fremde Rolle im Titel (rolle_fremd) und Konzern bei Typ B (konzern_typ_b); bei Ausschreibungen richtet sich die Frische nach der Abgabefrist (abgelaufen = 0)."
     columns:
       - name: cluster_key
         data_tests: [not_null, unique]
@@ -53,7 +59,7 @@ models:
         data_tests: [not_null, unique]
 
   - name: bv_gelegenheit_basis
-    description: "Hilfstabelle für bv_gelegenheit_score: je Cluster Merkmale, Themen-Summe, Negativ-Treffer und Lead-Typ (einmal berechnet). Regel-Merkmale aus dem Seed lead_engine_regel: ist_personalvermittlung, einsteiger_titel, fremdsystem, daten_signal, ki_ohne_daten; Controlling zählt nur mit Daten-/Reporting-Signal als Kernthema im Titel."
+    description: "Hilfstabelle für bv_gelegenheit_score: je Cluster Merkmale, Themen-Summe, Negativ-Treffer und Lead-Typ (einmal berechnet). Regel-Merkmale aus dem Seed lead_engine_regel: ist_personalvermittlung, einsteiger_titel, fremdsystem (fremder Schwerpunkt, gemessen an Titel und Nennungen gegen den Microsoft-Stack), rolle_fremd, daten_signal, ki_ohne_daten; bei TED gilt das Kernthema auch ab 2 Daten-Begriffen im Text; Controlling zählt nur mit Daten-/Reporting-Signal als Kernthema im Titel."
     columns:
       - name: cluster_key
         data_tests: [not_null, unique]

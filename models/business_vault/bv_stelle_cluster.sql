@@ -12,7 +12,8 @@
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
 
 with m as (
-    select hk_stelle, quelle, stelle_bk, master_firma_bk, titel,
+    select hk_stelle, quelle, stelle_bk, master_firma_bk,
+           titel_roh as titel,   -- Rohtitel: cluster_key (= gelegenheit_id) darf sich durch die Titelbereinigung nicht aendern
            len(coalesce(text, '')) as text_laenge,
            {{ lead_engine_titel_norm('titel') }} as titel_norm
     from {{ ref('bv_stelle_merkmale') }}

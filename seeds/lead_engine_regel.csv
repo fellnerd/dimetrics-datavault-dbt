@@ -32,3 +32,35 @@ ms_signal,sql server,wort,Microsoft-Stack
 ms_signal,synapse,wort,Microsoft-Stack
 ms_signal,data factory,wort,Microsoft-Stack
 ms_signal,dax,wort,Microsoft-Stack
+fremd_system,pyspark,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,unity catalog,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,delta lake,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,abap,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,datasphere,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,tableau,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,gcp,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,google cloud,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,bigquery,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,qlik,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,cognos,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,sas,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_system,clickhouse,wort,Fremdes System (nur ohne Microsoft-Stack)
+fremd_titel,sap,wort,Fremdes System nur im Titel (im Text ist SAP meist nur Datenquelle)
+rolle_fremd,software,prefix,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,ai engineer,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,full stack,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,scientist,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,ml,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,machine learning,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,ai ops,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,testautomat,prefix,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,test automation,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,playwright,wort,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_fremd,business analyst,prefix,Fremde Rolle im Titel (Entwicklung; Data Science; Test; Anforderungsanalyse)
+rolle_ausnahme,dwh,wort,Daten-Begriff im Titel: kein Abzug fuer fremde Rolle
+rolle_ausnahme,data warehouse,wort,Daten-Begriff im Titel: kein Abzug fuer fremde Rolle
+rolle_ausnahme,business intelligence,wort,Daten-Begriff im Titel: kein Abzug fuer fremde Rolle
+rolle_ausnahme,bi,wort,Daten-Begriff im Titel: kein Abzug fuer fremde Rolle
+titel_abschlag,studierende,prefix,Studierende im Titel
+titel_abschlag,student,prefix,Student/studentisch im Titel
+titel_abschlag,work study,wort,Werkstudium (Work & Study)
