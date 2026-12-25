@@ -128,9 +128,19 @@ models:
     description: "Tabelle (Tageslauf): alte gelegenheit_id mit KI-Urteil oder Status im Board und die heutige gelegenheit_id (Master der Firma gewechselt). Nur eindeutige Zuordnungen. Die Views lesen die Urteile darüber."
     columns:
       - name: alt_gelegenheit_id
+        description: "Frühere gelegenheit_id, unter der ein KI-Urteil gespeichert ist; heute kein cluster_key mehr (Primärschlüssel)."
+        data_type: char(32)
         data_tests: [not_null, unique]
       - name: gelegenheit_id
+        description: "Heutige gelegenheit_id desselben Leads (cluster_key in bv_stelle_cluster)."
+        data_type: char(32)
         data_tests: [not_null]
+      - name: dss_load_date
+        description: "Ladezeit der Tabelle."
+        data_type: datetime2(6)
+      - name: dss_record_source
+        description: "Herkunft der Zuordnung."
+        data_type: varchar(50)
 
   - name: lead_firmen
     description: |
