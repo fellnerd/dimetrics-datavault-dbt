@@ -6,7 +6,8 @@
     BK Stelle: Ausschreibung = vergabe_id · Zuschlag = vergabe_id|zuschlag|firma_bk · sonst vergabe_id|<art> (dieselbe vergabe_id kann als Ausschreibung und
                als Zuschlag vorkommen).
     BK Firma: nur bei Zuschlaegen der Auftragnehmer: normierte Firmenbuchnummer, sonst normierter Name, sonst '-1'. Auftraggeber bleiben Attribut (wie TED).
-    Natuerliche Personen: Name, Nummer und Ort des Auftragnehmers werden hier verworfen (firma_bk '-1'), nur das Kennzeichen bleibt.
+    Natuerliche Personen: Name, Nummer und Ort des Auftragnehmers werden hier verworfen (firma_bk '-1'), nur das Kennzeichen bleibt. Fehlt das
+           Kennzeichen oder ist es unbekannt, zaehlt der Auftragnehmer als natuerliche Person.
     Version: 2026-12-25 V1.0 Initialversion
 #}
 {{ config(materialized='incremental', incremental_strategy='append', as_columnstore=false) }}
@@ -66,9 +67,9 @@ ranked as (
 
 nehmer as (   -- Zuschlag: eine Zeile je Auftragnehmer; ohne Auftragnehmer und bei den anderen Arten genau eine Zeile
     select r.run_id, r.vergabe_id, r.art, a.nr, a.ort_roh,
-           case when lower(a.np) in ('true', '1') then 1 when a.nr is not null then 0 end                                                as ist_natuerliche_person,
-           case when lower(coalesce(a.np, 'false')) in ('true', '1') then null else nullif(ltrim(rtrim(a.name_roh)), '') end             as firma_name,
-           case when lower(coalesce(a.np, 'false')) in ('true', '1') then null else {{ lead_engine_fn_norm('a.fn_roh') }} end            as fn_roh
+           case when lower(a.np) in ('false', '0') then 0 when a.nr is not null then 1 end                                                as ist_natuerliche_person,
+           case when lower(coalesce(a.np, '')) not in ('false', '0') then null else nullif(ltrim(rtrim(a.name_roh)), '') end             as firma_name,
+           case when lower(coalesce(a.np, '')) not in ('false', '0') then null else {{ lead_engine_fn_norm('a.fn_roh') }} end            as fn_roh
     from ranked r
     outer apply (
         select o.[key] as nr, w.name_roh, w.fn_roh, w.ort_roh, w.np

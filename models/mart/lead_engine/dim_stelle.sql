@@ -50,7 +50,7 @@ basis AS (
         {{ lead_engine_quelle_name('h.collision_code') }}                     AS quelle_name,
         CAST(COALESCE(k.link, t.url, w.url, fl.url, az.url, te.url, fm.url, vg.url, vg.unterlagen_url) AS NVARCHAR(1000))                AS url,
         CAST(COALESCE(k.locations, t.location, fl.location, az.location_name, te.buyer_city, fm.ort, vg.firma_ort, vg.auftraggeber_ort) AS NVARCHAR(500))              AS ort,
-        CAST(COALESCE(k.employment_types, az.contract_type, fm.vertragsart) AS NVARCHAR(255))                             AS beschaeftigungsart,
+        CAST(COALESCE(k.employment_types, az.contract_type, fm.vertragsart, CASE WHEN vg.art = 'ausschreibung' THEN 'projekt' END) AS NVARCHAR(255))                             AS beschaeftigungsart,
         CAST(COALESCE(k.salary, fl.budget, fm.budget,
              CASE WHEN az.salary_min IS NOT NULL THEN CONCAT(CAST(CAST(az.salary_min AS INT) AS NVARCHAR(20)), ' - ', CAST(CAST(az.salary_max AS INT) AS NVARCHAR(20)), CASE WHEN az.salary_is_predicted = '1' THEN N' (geschaetzt)' ELSE N'' END) END) AS NVARCHAR(255))                  AS gehalt,
         CAST(t.seniority AS NVARCHAR(100))                                    AS seniority,
@@ -62,7 +62,7 @@ basis AS (
              WHEN fl.hk_stelle IS NOT NULL THEN CASE WHEN fl.status = 'Offen' THEN 1 ELSE 0 END
              WHEN te.hk_stelle IS NOT NULL THEN CASE WHEN te.deadline_date IS NULL OR te.deadline_date >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END
              WHEN fm.hk_stelle IS NOT NULL THEN CASE WHEN fm.ablauf_am IS NULL OR fm.ablauf_am >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END
-             WHEN vg.hk_stelle IS NOT NULL THEN CASE WHEN vg.abgabefrist IS NULL OR vg.abgabefrist >= CAST(GETDATE() AS DATE) THEN 1 ELSE 0 END
+             WHEN vg.hk_stelle IS NOT NULL THEN CASE WHEN vg.art = 'ausschreibung' AND (vg.abgabefrist IS NULL OR vg.abgabefrist >= CAST(GETDATE() AS DATE)) THEN 1 ELSE 0 END
              ELSE 1 END                                                       AS ist_aktiv,
         CASE WHEN fn.firma_bk = '-1' THEN NULL
              ELSE ISNULL(fn.firma_code_quelle, CAST(fn.firma_bk AS NVARCHAR(255))) END AS firma_code,
