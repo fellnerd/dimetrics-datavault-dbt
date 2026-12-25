@@ -30,7 +30,7 @@ models:
       - name: hk_stelle
         data_tests: [not_null]
   - name: bv_stelle_cluster
-    description: "Dieselbe Stelle über mehrere Quellen: Cluster aus Master-Firma + normalisiertem Titel, Repräsentant mit dem besten Text. Ausschreibungen mit TED-Nummer liegen im Cluster der TED-Zeile, freelancermap-Projekte mit gleichem spezifischem Titel im Cluster des freelancer.at-Auftrags."
+    description: "Dieselbe Stelle über mehrere Quellen: Cluster aus Master-Firma + normalisiertem Titel, Repräsentant mit dem besten Text. Ausschreibungen mit TED-Nummer liegen im Cluster der TED-Zeile, freelancermap-Projekte mit gleichem spezifischem Titel im Cluster des freelancer.at-Auftrags. Hays-Projekte nach derselben Titelregel im Cluster des freelancer.at- bzw. freelancermap-Zwillings; StepStone-/derStandard-Anzeigen mit gleicher Firma und gleichem Vergleichstitel im Cluster der bestehenden Anzeige."
     columns:
       - name: hk_stelle
         data_tests: [not_null, unique]

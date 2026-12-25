@@ -1,9 +1,10 @@
 {#
     Link: link_stelle_firma
-    Source: stg_lead_engine__{karriere,theirstack,website,adzuna,freelancermap,vergabe}_stelle
+    Source: stg_lead_engine__{karriere,theirstack,website,adzuna,freelancermap,vergabe,hays,stepstone,derstandard}_stelle
     Foreign Keys: hk_stelle, hk_firma
     Version: 2026-10-25 V1.0 Initialversion
     Version: 2026-12-25 Quellen freelancermap und vergabe; pre_hook verbreitert die Textspalten (der Code 'freelancermap' ist laenger als die bestehende Spalte)
+    Version: 2026-12-25 Quellen hays, stepstone und derstandard
 #}
 
 {{ config(
@@ -23,6 +24,9 @@ source_model:
   - "stg_lead_engine__adzuna_stelle"
   - "stg_lead_engine__freelancermap_stelle"
   - "stg_lead_engine__vergabe_stelle"
+  - "stg_lead_engine__hays_stelle"
+  - "stg_lead_engine__stepstone_stelle"
+  - "stg_lead_engine__derstandard_stelle"
 src_pk: "hk_link_stelle_firma"
 src_fk:
   - "hk_stelle"

@@ -11,6 +11,9 @@ CASE {{ collision_code }}
     WHEN 'ted'        THEN N'TED'
     WHEN 'freelancermap' THEN N'freelancermap.de'
     WHEN 'vergabe'    THEN N'Vergabedaten'
+    WHEN 'hays'       THEN N'Hays'
+    WHEN 'stepstone'  THEN N'StepStone'
+    WHEN 'derstandard' THEN N'derStandard Jobs'
     ELSE CAST({{ collision_code }} AS NVARCHAR(255))
 END
 {%- endmacro %}

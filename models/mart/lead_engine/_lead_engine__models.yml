@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: dim_quelle
-    description: "Dimension Quelle (karriere.at, TheirStack, Firmenwebsite, freelancer.at, Adzuna, TED, freelancermap.de, Vergabedaten). 1 Zeile je Quelle + Unbekannt-Zeile."
+    description: "Dimension Quelle (karriere.at, TheirStack, Firmenwebsite, freelancer.at, Adzuna, TED, freelancermap.de, Vergabedaten, Hays, StepStone, derStandard Jobs). 1 Zeile je Quelle + Unbekannt-Zeile."
     columns:
       - name: quelle_key
         data_type: BIGINT
@@ -63,7 +63,7 @@ models:
           - relationships: {arguments: {to: ref('dim_date'), field: date_key}}
 
   - name: fakt_stelle
-    description: "Fakt: 1 Zeile je Stelle und Quelle (Lebenszyklus). datum_key = erste Sichtung, ist_online = im jüngsten Lauf der Quelle noch gefunden (NULL bei Adzuna, freelancermap und Vergabedaten: sie liefern nur Neues)."
+    description: "Fakt: 1 Zeile je Stelle und Quelle (Lebenszyklus). datum_key = erste Sichtung, ist_online = im jüngsten Lauf der Quelle noch gefunden (NULL bei Adzuna, freelancermap, Vergabedaten, Hays, StepStone und derStandard: sie liefern nur Neues)."
     columns:
       - name: stelle_key
         data_tests:
@@ -144,7 +144,7 @@ models:
         description: "Zweiter eindeutiger Schlüssel als Text (Hash von gelegenheit_id); nur für Verbindungen zu älteren Abfragen, sonst gelegenheit_id nehmen."
         data_tests: [not_null, unique]
       - name: lead_typ
-        description: "Art des Leads: A1 Auftrag auf freelancer.at | A2 Projekt auf freelancermap oder über Vermittler (freiberuflich/projekt/befristet) | A3 öffentliche Ausschreibung (TED, Vergabedaten) | B1 Firmenstelle mit Überbrückungsbedarf (Interim, Karenz, befristet, lange offen) | B2 sonstige Firmenstelle (Festanstellung als Bedarfssignal) | C Partner (IT-Dienstleister/Beratung sucht Fachleute, Subunternehmer; oder hat laut Vergabedaten einen öffentlichen Auftrag gewonnen, Titel beginnt mit 'Zuschlag: ')."
+        description: "Art des Leads: A1 Auftrag auf freelancer.at | A2 Projekt auf freelancermap, bei Hays oder über Vermittler (freiberuflich/projekt/befristet) | A3 öffentliche Ausschreibung (TED, Vergabedaten) | B1 Firmenstelle mit Überbrückungsbedarf (Interim, Karenz, befristet, lange offen) | B2 sonstige Firmenstelle (Festanstellung als Bedarfssignal) | C Partner (IT-Dienstleister/Beratung sucht Fachleute, Subunternehmer; oder hat laut Vergabedaten einen öffentlichen Auftrag gewonnen, Titel beginnt mit 'Zuschlag: ')."
         data_tests:
           - not_null
           - accepted_values:
@@ -183,11 +183,11 @@ models:
       - name: url
         description: "Link zur Anzeige bzw. zum Auftrag."
       - name: quellen
-        description: "Quellen, in denen die Gelegenheit gefunden wurde (karriere, theirstack, website, freelancer, adzuna, ted, freelancermap, vergabe), kommagetrennt."
+        description: "Quellen, in denen die Gelegenheit gefunden wurde (karriere, theirstack, website, freelancer, adzuna, ted, freelancermap, vergabe, hays, stepstone, derstandard), kommagetrennt."
       - name: firma_name
-        description: "Name der Firma (Arbeitgeber/Auftraggeber). Bei Ausschreibungen (TED, Vergabedaten) der Auftraggeber, bei Zuschlägen der Auftragnehmer, bei freelancermap der Anbieter (meist Vermittler), bei freelancer.at meist leer oder 'UNKNOWN'."
+        description: "Name der Firma (Arbeitgeber/Auftraggeber). Bei Ausschreibungen (TED, Vergabedaten) der Auftraggeber, bei Zuschlägen der Auftragnehmer, bei freelancermap der Anbieter (meist Vermittler), bei Hays immer 'Hays' (Vermittler, ohne firma_id), bei freelancer.at meist leer oder 'UNKNOWN'."
       - name: firma_id
-        description: "Schlüssel der Master-Firma (Text, Hash des Masters, 32 Zeichen); verbindet die Gelegenheit mit lead_firmen_v.firma_id und lead_ki_offen_v.firma_id. Leer (NULL), wenn die Firma keinem Master zugeordnet ist (z. B. freelancer.at, TED)."
+        description: "Schlüssel der Master-Firma (Text, Hash des Masters, 32 Zeichen); verbindet die Gelegenheit mit lead_firmen_v.firma_id und lead_ki_offen_v.firma_id. Leer (NULL), wenn die Firma keinem Master zugeordnet ist (z. B. freelancer.at, TED, Hays)."
         data_tests:
           - relationships:
               arguments: {to: ref('lead_firmen'), field: firma_id}
@@ -342,7 +342,7 @@ models:
         description: "Vorbewertung, höchstens 100 (siehe lead_gelegenheiten_v)."
         data_tests: [not_null]
       - name: lead_typ
-        description: "Art des Leads: A1 freelancer.at | A2 Projekt über freelancermap/Vermittler | A3 Ausschreibung (TED, Vergabedaten) | B1 Überbrückungsbedarf | B2 sonstige Firmenstelle | C Partner (auch Gewinner öffentlicher Aufträge)."
+        description: "Art des Leads: A1 freelancer.at | A2 Projekt über freelancermap/Hays/Vermittler | A3 Ausschreibung (TED, Vergabedaten) | B1 Überbrückungsbedarf | B2 sonstige Firmenstelle | C Partner (auch Gewinner öffentlicher Aufträge)."
       - name: titel
         description: "Stellen- bzw. Auftragstitel."
       - name: url

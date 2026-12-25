@@ -68,3 +68,25 @@ case when {{ p1 }} > 0 and {{ p2 }} > 0 and {{ rest }} <> ''
      then case when {{ rest }} like '- _%' then ltrim(substring({{ rest }}, 3, 4000)) else {{ rest }} end
      else {{ spalte }} end
 {%- endmacro %}
+
+{% macro lead_engine_portal_firma(spalte) %}
+{#- Vergleichsname einer Firma fuer die Stellenportale: wie lead_engine_name_norm, ohne Standortzusatz " filiale ..." bzw. " zentrale ..."
+    ("CANCOM Austria AG Filiale Leonding" -> "cancom austria"). Verwendung: {{ lead_engine_portal_firma('f.firma_name') }} -#}
+{%- set n = lead_engine_name_norm(spalte) -%}
+rtrim(left({{ n }}, coalesce(nullif(charindex(' filiale ', {{ n }}), 0), nullif(charindex(' zentrale ', {{ n }}), 0), 4000)))
+{%- endmacro %}
+
+{% macro lead_engine_titel_vergleich(titel_norm, firma_norm) %}
+{#- Vergleichstitel fuer dieselbe Anzeige auf verschiedenen Portalen, auf Basis von lead_engine_titel_norm (nicht fuer den Cluster-Schluessel selbst):
+    Halbgeviert-/Geviertstrich zu Leerzeichen, der Anhang " bei <Firma>" entfaellt (StepStone), weitere Geschlechtszusaetze ((w/m/x), (f/m/div), ...) entfallen.
+    Verwendung: {{ lead_engine_titel_vergleich('m.titel_norm', 'm.firma_norm') }} -#}
+{%- set t = "(' ' + replace(replace(" ~ titel_norm ~ ", nchar(8211), ' '), nchar(8212), ' ') + ' ')" -%}
+{%- set wort = "left(" ~ firma_norm ~ ", charindex(' ', " ~ firma_norm ~ " + ' ') - 1)" -%}
+{%- set bei = "charindex(' bei ' + " ~ wort ~ " + ' ', " ~ t ~ ")" -%}
+{%- set ns = namespace(e="(case when " ~ bei ~ " > 1 then left(" ~ t ~ ", " ~ bei ~ ") else " ~ t ~ " end)") -%}
+{%- for z in ['m w d', 'w m d', 'm f d', 'f m d', 'w m x', 'm f x', 'f m x', 'm w x', 'f m div', 'm f div', 'w m div', 'm w div', 'w m', 'm f', 'f m', 'm w'] -%}
+{%- set ns.e = "replace(" ~ ns.e ~ ", ' " ~ z ~ " ', ' ')" -%}
+{%- endfor -%}
+{%- for i in range(4) -%}{%- set ns.e = "replace(" ~ ns.e ~ ", '  ', ' ')" -%}{%- endfor -%}
+ltrim(rtrim({{ ns.e }}))
+{%- endmacro %}

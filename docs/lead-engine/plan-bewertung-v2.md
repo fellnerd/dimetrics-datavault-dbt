@@ -27,6 +27,9 @@ Details: `collector/LANDING.md` im Repo `lead-engine`.
 | `ted` | `payload.notices[]` | publication-number, notice-title, notice-type, buyer-name, buyer-city, publication-date, deadline-receipt-tender-date-lot, description-lot, place-of-performance, classification-cpv, links |
 | `freelancermap` (ab 25.12.2026) | `payload.items[]` | projekt_id, url, titel, beschreibung, firma, orte, branche, endkunde, bewerbung_pausiert, norm (veroeffentlicht_am, geaendert_am, ablauf_am, ort, land, ist_remote, remote_prozent, vertragsart, laufzeit_monate, start, budget). Je Begriff nur die neuesten Projekte |
 | `vergabe` (ab 25.12.2026) | `payload.notices[]` | vergabe_id, notice_version, art (ausschreibung, zuschlag, vorinformation), titel, beschreibung, auftraggeber, cpv, abgabefrist, veroeffentlicht_am, laufzeit_ende, wert, auftragnehmer[] (name, firmenbuchnummer, ort, natuerliche_person), ted_veroeffentlichungsnummer, url |
+| `hays` (ab 25.12.2026) | `payload.items[]` | projekt_id, url, titel, beschreibung, volltext, firma (immer Hays), ist_vermittler, orte, region, branche, norm (veroeffentlicht_am, ort, land, ist_remote, remote_prozent, vertragsart, laufzeit_monate, start). Contracting AT/DE, nur die neuesten Projekte |
+| `stepstone` (ab 25.12.2026) | `payload.items[]` | job_id, url, titel, anriss, beschreibung, firma, firma_id, anonym, orte, branche, treffer_art, norm (veroeffentlicht_am, ablauf_am, ort, land, ist_remote, homeoffice, vertragsart). Trefferlisten und Datei `details` mit denselben Feldern |
+| `derstandard` (ab 25.12.2026) | `payload.items[]` | stelle_id, url, titel, beschreibung, firma, orte, schlagworte, branchen, beschaeftigungsarten, norm (veroeffentlicht_am, geaendert_am, ablauf_am, ort, plz, region, land, ist_remote, homeoffice, vertragsart, gehalt_min, gehalt_intervall) |
 | `referenz_ort` | `payload.zeilen[]` | plz, ortschaft, gemeinde, gemeinde_kz, bezirk, bezirk_kz, bundesland, bundesland_kz (Statistik Austria, CC BY 4.0, monatlich) |
 
 ## Bewertungsmodell (Startwerte stehen im Blatt „Gewichte“)
@@ -36,7 +39,7 @@ Details: `collector/LANDING.md` im Repo `lead-engine`.
 | Typ | Woher | Typ-Punkte |
 | --- | --- | --- |
 | A1 Auftrag direkt | freelancer.at | 25 |
-| A2 Projekt über Vermittler | freelancermap; Vermittler-Stellen mit Vertragsart freiberuflich, Projekt, befristet, Werkvertrag; karriere Projektarbeit; TheirStack `__projekte` | 20 |
+| A2 Projekt über Vermittler | freelancermap; Hays (Contracting); Vermittler-Stellen mit Vertragsart freiberuflich, Projekt, befristet, Werkvertrag; karriere Projektarbeit; TheirStack `__projekte` | 20 |
 | A3 Öffentliche Ausschreibung | TED, Vergabedaten (Art ausschreibung) | 20 |
 | B1 Überbrückungsbedarf | Firmenstelle im Thema mit Interim, Karenz, befristet, Elternzeit, `tage_online` > 45 oder neu ausgeschrieben | 15 |
 | B2 Bedarfssignal | Festanstellung im Thema | 8 |

@@ -203,3 +203,39 @@ models:
   - name: sat_stelle_sichtung__vergabe
     description: "Sichtungs-Satellit, Quelle Vergabedaten (liefert nur Neues; Fehlen heißt nicht offline)."
     columns: *sat_stelle_columns
+
+  - name: sat_stelle__hays
+    description: "Hays-Projekt: Titel, Beschreibung (ohne Volltext nur Anriss), Orte, Region, Branche des Endkunden, Veröffentlichung, Ort, Land, Remote, Vertragsart, Laufzeit, Start, URL."
+    columns: *sat_stelle_columns
+
+  - name: sat_firma__hays
+    description: "Name des Anbieters Hays mit Kennzeichen ist_vermittler."
+    columns: *sat_firma_columns
+
+  - name: sat_stelle_sichtung__hays
+    description: "Sichtungs-Satellit, Quelle hays (Fehlen im jüngsten Lauf heißt nicht offline)."
+    columns: *sat_stelle_columns
+
+  - name: sat_stelle__stepstone
+    description: "StepStone-Anzeige: Titel, Anriss, Beschreibung, Orte, Branche, Trefferart, Veröffentlichung, Ablauf, Ort, Land, Homeoffice, Vertragsart, URL."
+    columns: *sat_stelle_columns
+
+  - name: sat_firma__stepstone
+    description: "Name und StepStone-ID des Arbeitgebers."
+    columns: *sat_firma_columns
+
+  - name: sat_stelle_sichtung__stepstone
+    description: "Sichtungs-Satellit, Quelle stepstone (Fehlen im jüngsten Lauf heißt nicht offline)."
+    columns: *sat_stelle_columns
+
+  - name: sat_stelle__derstandard
+    description: "derStandard-Anzeige: Titel, Beschreibung, Orte, Schlagworte, Branchen, Beschäftigungsarten, Veröffentlichung, Änderung, Ablauf, Ort, Land, Homeoffice, Vertragsart, Gehalt, URL."
+    columns: *sat_stelle_columns
+
+  - name: sat_firma__derstandard
+    description: "Name des Arbeitgebers."
+    columns: *sat_firma_columns
+
+  - name: sat_stelle_sichtung__derstandard
+    description: "Sichtungs-Satellit, Quelle derstandard (Fehlen im jüngsten Lauf heißt nicht offline)."
+    columns: *sat_stelle_columns

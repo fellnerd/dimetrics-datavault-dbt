@@ -15,6 +15,7 @@
     Version: 2026-11-04 V1.1 ist_personalvermittlung, ist_dublette
     Version: 2026-12-25 V1.3 Quellen freelancermap und vergabe, offene Ausschreibungen ueber 30 Tage hinaus. Der Fingerabdruck liest weiter die Satelliten: die
                           Titelbereinigung in bv_stelle_merkmale macht alte Leads nicht 'geaendert'
+    Version: 2026-12-25 V1.4 Quellen hays, stepstone und derstandard im Fingerabdruck
     Version: 2026-12-25 V1.2 inhalt_geaendert_am ueber Inhalts-Fingerabdruck statt Ladezeit (445 von 512 Wiederholungsurteilen waren unnoetig)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
@@ -54,6 +55,10 @@ inhalt as (   -- Fingerabdruck dessen, was fuer das KI-Urteil zaehlt (Titel, Tex
     union all select hk_stelle, dss_load_date, 'ted' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(deadline_date as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__ted') }}
     union all select hk_stelle, dss_load_date, 'freelancermap' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(land as nvarchar(max)), ''), coalesce(cast(remote_prozent as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''), coalesce(cast(budget as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__freelancermap') }}
     union all select hk_stelle, dss_load_date, 'vergabe' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(abgabefrist as nvarchar(max)), ''), coalesce(cast(wert as nvarchar(max)), ''), coalesce(cast(laufzeit_ende as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__vergabe') }}
+    union all select hk_stelle, dss_load_date, 'hays' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(land as nvarchar(max)), ''), coalesce(cast(remote_prozent as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__hays') }}
+    -- stepstone: ohne Anriss, er haengt vom Suchbegriff ab
+    union all select hk_stelle, dss_load_date, 'stepstone' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(homeoffice as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__stepstone') }}
+    union all select hk_stelle, dss_load_date, 'derstandard' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(ist_homeoffice as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''), coalesce(cast(gehalt_min as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__derstandard') }}
 ),
 
 inhalt_neu as (   -- erste Zeile je Stelle und Satellit oder geaenderter Fingerabdruck
@@ -68,7 +73,9 @@ geaendert as (
     join inhalt_neu x on x.hk_stelle = c.hk_stelle
     join s on s.cluster_key = c.cluster_key
     -- Zwilling einer TED- oder freelancer-Zeile: Titel und Text der Gelegenheit bleiben, also keine neue KI-Bewertung
-    where not (x.q in ('freelancermap', 'vergabe') and s.quelle in ('ted', 'freelancer'))
+    where not (x.q in ('freelancermap', 'vergabe', 'hays') and s.quelle in ('ted', 'freelancer'))
+      -- StepStone/derStandard als Zwilling einer bisherigen Quelle: der Lead zeigt weiter deren Zeile
+      and not (x.q in ('stepstone', 'derstandard') and s.quelle not in ('stepstone', 'derstandard'))
     group by c.cluster_key
 )
 

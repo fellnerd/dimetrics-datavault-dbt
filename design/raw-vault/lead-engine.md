@@ -1,6 +1,6 @@
 # Raw Vault: Lead-Engine
 
-Quelle: `design/implementierungsplan.md`. Kollisionscode je Quelle (`karriere`, `theirstack`, `website`, `freelancer`, `adzuna`, `ted`, `freelancermap`, `vergabe`; freelancer und ted ohne Firma/Link) in allen Hash Keys.
+Quelle: `design/implementierungsplan.md`. Kollisionscode je Quelle (`karriere`, `theirstack`, `website`, `freelancer`, `adzuna`, `ted`, `freelancermap`, `vergabe`, `hays`, `stepstone`, `derstandard`; freelancer und ted ohne Firma/Link) in allen Hash Keys.
 
 ```mermaid
 erDiagram
@@ -21,6 +21,15 @@ erDiagram
     hub_stelle ||--o{ sat_stelle__vergabe : hk_stelle
     hub_stelle ||--o{ sat_stelle_sichtung__vergabe : hk_stelle
     hub_firma ||--o{ sat_firma__vergabe : hk_firma
+    hub_stelle ||--o{ sat_stelle__hays : hk_stelle
+    hub_stelle ||--o{ sat_stelle_sichtung__hays : hk_stelle
+    hub_firma ||--o{ sat_firma__hays : hk_firma
+    hub_stelle ||--o{ sat_stelle__stepstone : hk_stelle
+    hub_stelle ||--o{ sat_stelle_sichtung__stepstone : hk_stelle
+    hub_firma ||--o{ sat_firma__stepstone : hk_firma
+    hub_stelle ||--o{ sat_stelle__derstandard : hk_stelle
+    hub_stelle ||--o{ sat_stelle_sichtung__derstandard : hk_stelle
+    hub_firma ||--o{ sat_firma__derstandard : hk_firma
     hub_firma ||--o{ sat_firma__karriere : hk_firma
     hub_firma ||--o{ sat_firma__theirstack : hk_firma
     hub_firma ||--o{ sat_firma__impressum : hk_firma
@@ -64,3 +73,13 @@ flowchart LR
     S1 & S2 --> HS[hub_stelle, link_stelle_firma, sat_stelle__X, sat_stelle_sichtung__X]
     F1 & F2 --> HF[hub_firma, sat_firma__X]
 ```
+
+Ergänzt 2026-12-25: Quellen `hays`, `stepstone` und `derstandard`, ohne neuen Hub oder Link. Je Quelle derselbe Datenfluss wie oben (Base, Delta, Staging, FK-Staging, Vault).
+
+| Quelle | BK Stelle | BK Firma | Bemerkung |
+|--------|-----------|----------|-----------|
+| `hays` | `projekt_id` (mit `/`) | normierter Name (`hays`) | Vermittler: im Business Vault keine Master-Firma, kein Ersatz-Ort |
+| `stepstone` | `job_id` | normierter Name, anonym `-1` | StepStone-Firmen-ID nur Attribut; Zeile mit Text gewinnt je Lauf |
+| `derstandard` | `stelle_id` | normierter Name, ohne Namen `-1` | |
+
+Zusammenführung: StepStone/derStandard übernehmen den Master der bisherigen Quellen bei gleichem Namen (`bv_firma_same_as`, Regel `name>bestand`) und den Cluster-Schlüssel der bestehenden Anzeige (`bv_stelle_cluster`). Hays-Zwillinge (freelancer.at, freelancermap) über die Titelregel der Projektportale.

@@ -4,7 +4,7 @@
     Prioritaeten: text: karriere-Detailseite > TheirStack description > freelancer.at > Adzuna > karriere summary;
                   veroeffentlicht_am: karriere (fruehestes je gemeldetes Datum aus Liste und Detailseite, hoechstens die erste Sichtung) > TheirStack date_posted > freelancer norm > freelancer.at > Adzuna created,
                   Fallback erste Sichtung (datum_geschaetzt = 1).
-    ist_online: Stelle im juengsten Lauf ihrer Quelle noch gesehen; NULL fuer Adzuna, freelancermap und vergabe (liefern nur Neues, Fehlen heisst nicht offline).
+    ist_online: Stelle im juengsten Lauf ihrer Quelle noch gesehen; NULL fuer Adzuna, freelancermap, vergabe, hays, stepstone und derstandard (liefern nur Neues, Fehlen heisst nicht offline).
     Region: Ort -> Bundesland ueber ref_lead_engine__ort_name (PLZ folgt, sobald vorhanden); region_gruppe passt zu den
             Schluesseln im Bereich 'region' der Gewichte (Kärnten, Steiermark, ..., Osttirol, Tirol (= Nordtirol), DACH, unbekannt).
     Land: liegt die Stelle laut Quelle in DE, CH oder LI, wird der Ortsname nicht mit oesterreichischen Orten abgeglichen (gleichnamige Orte); region_gruppe 'DACH'.
@@ -12,6 +12,10 @@
          stehen vor dem Text. Kein Ersatz-Ort ueber die Firma: sie ist meist der Vermittler, ihr Sitz sagt nichts ueber den Einsatzort.
     vergabe: vergabe_art 'ausschreibung' wie TED (Auftraggeber als firma_name, Vertragsart 'projekt'); 'zuschlag': Firma = Auftragnehmer (Link), Titel mit Vorsatz
          "Zuschlag: ", der Text nennt Auftragnehmer, Auftraggeber, Wert und Laufzeit vor der Beschreibung; 'vorinformation' ohne weitere Ableitung.
+    hays: Vertragsart 'freiberuflich', Eckdaten vor dem Text. Vermittler: master_firma_bk NULL (kein Firmen-Lead), kein Ersatz-Ort ueber die Firma.
+    stepstone, derstandard: Stellenanzeigen nach den normalen Regeln; stepstone-Text ist die Beschreibung, solange keine Anzeigenseite gelesen ist der Anriss.
+         Homeoffice 'ganz' bzw. TELECOMMUTE = remote, sonst Homeoffice = hybrid; derstandard-Mindestgehalt als budget_text (wie das Gehalt von karriere.at).
+    firma_norm: normierter Firmenname (bv_firma_same_as) fuer den Portalvergleich in bv_stelle_cluster.
     TED: Auftraggeber (buyer_name) als firma_name, kein Firmen-Link; Vertragsart 'projekt'.
     Ort: hat eine Stelle weder Ort noch PLZ noch Region (und ist nicht remote), dient der Sitz der Firma laut Firmenbuch-Auszug (PLZ, Ort)
          als Ersatz. Kette: Ort der Stelle -> PLZ/Ort aus dem Impressum der Firma (ort_quelle 'impressum') -> Sitz laut Firmenbuch
@@ -27,6 +31,7 @@
     Materialisierung: Tabelle statt View (Business Vault sonst virtuell): die Berechnung (viele Satelliten, Textnormalisierung) wird von
     bv_stelle_thema, bv_stelle_cluster und bv_gelegenheit_score mehrfach gebraucht und waere als View je Abfrage zu teuer.
     Version: 2026-10-26 V1.0 Erste Fassung
+    Version: 2026-12-25 V1.6 Quellen hays, stepstone und derstandard, Spalte firma_norm
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
     Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
     Version: 2026-12-25 V1.5 Quellen freelancermap und vergabe, Land beim Ortsabgleich; Titelbereinigung der Ausschreibungen und frist zusammengefuehrt, vergabe_art
@@ -44,6 +49,9 @@ with sichtung as (
     union all select hk_stelle, run_id, query_ids, dss_load_date, 'ted' from {{ ref('sat_stelle_sichtung__ted') }}
     union all select hk_stelle, run_id, query_ids, dss_load_date, 'freelancermap' from {{ ref('sat_stelle_sichtung__freelancermap') }}
     union all select hk_stelle, run_id, query_ids, dss_load_date, 'vergabe' from {{ ref('sat_stelle_sichtung__vergabe') }}
+    union all select hk_stelle, run_id, query_ids, dss_load_date, 'hays' from {{ ref('sat_stelle_sichtung__hays') }}
+    union all select hk_stelle, run_id, query_ids, dss_load_date, 'stepstone' from {{ ref('sat_stelle_sichtung__stepstone') }}
+    union all select hk_stelle, run_id, query_ids, dss_load_date, 'derstandard' from {{ ref('sat_stelle_sichtung__derstandard') }}
 ),
 
 sicht as (
@@ -104,9 +112,10 @@ basis as (
     select
         h.hk_stelle, h.collision_code as quelle, h.stelle_bk,
         coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel,
-                 te.titel,
+                 te.titel, hy.titel, ss.titel, ds.titel,
                  case when vg.art = 'zuschlag' then concat('Zuschlag: ', coalesce(vg.titel, 'ohne Titel')) else vg.titel end) as titel,
-        coalesce(k.link, t.url, w.url, fl.url, az.url, te.url, fm.url, vg.url, vg.unterlagen_url)                        as url,
+        coalesce(k.link, t.url, w.url, fl.url, az.url, te.url, fm.url, vg.url, vg.unterlagen_url,
+                 hy.url, ss.url, ds.url)                                                        as url,
         case when kd.beschreibung is not null and kd.beschreibung <> '' then kd.beschreibung
              when td.description is not null and td.description <> ''  then td.description
              when te.description is not null and te.description <> ''   then te.description
@@ -114,6 +123,9 @@ basis as (
              when az.description is not null and az.description <> ''   then az.description
              when fm.hk_stelle is not null then fm_text.text
              when vg.hk_stelle is not null then vg_text.text
+             when hy.hk_stelle is not null then hy_text.text
+             when ss.hk_stelle is not null then coalesce(nullif(ss.beschreibung, ''), nullif(ss.anriss, ''))
+             when ds.hk_stelle is not null then nullif(ds.beschreibung, '')
              else kt.summary end                                                        as text,
         case when kd.beschreibung is not null and kd.beschreibung <> '' then 'karriere_detail'
              when td.description is not null and td.description <> ''  then 'theirstack'
@@ -122,28 +134,37 @@ basis as (
              when az.description is not null and az.description <> ''   then 'adzuna'
              when fm.hk_stelle is not null                              then 'freelancermap'
              when vg.hk_stelle is not null                              then 'vergabe'
+             when hy.hk_stelle is not null                              then 'hays'
+             when ss.hk_stelle is not null                              then 'stepstone'
+             when ds.hk_stelle is not null                              then 'derstandard'
              when kt.summary is not null and kt.summary <> ''           then 'karriere_summary' end as text_quelle,
-        coalesce(kdt.veroeffentlicht_am, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date, fm.veroeffentlicht_am, vg.veroeffentlicht_am) as veroeffentlicht_roh,
+        coalesce(kdt.veroeffentlicht_am, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date, fm.veroeffentlicht_am, vg.veroeffentlicht_am,
+                 hy.veroeffentlicht_am, ss.veroeffentlicht_am, ds.veroeffentlicht_am) as veroeffentlicht_roh,
         s.erste_sichtung, s.letzte_sichtung,
         td.reposted                                                                     as ist_reposted,
-        case when h.collision_code in ('adzuna', 'freelancermap', 'vergabe') then null
+        case when h.collision_code in ('adzuna', 'freelancermap', 'vergabe', 'hays', 'stepstone', 'derstandard') then null
              when s.letzter_run_id = lq.run_id then 1 else 0 end                        as ist_online,
         lower(concat_ws(' ', k.employment_types, kd.employment_type, td.employment_statuses, az.contract_type, az.contract_time,
                         case when h.collision_code = 'freelancer' then 'freiberuflich' end,
                         case when h.collision_code = 'ted' or vg.art in ('ausschreibung', 'vorinformation') then 'projekt' end,
-                        case when h.collision_code = 'freelancermap' then case when fm.vertragsart = 'employee_leasing' then 'befristet' else 'freiberuflich' end end)) as vertrag_roh,
+                        case when h.collision_code = 'freelancermap' then case when fm.vertragsart = 'employee_leasing' then 'befristet' else 'freiberuflich' end end,
+                        case when h.collision_code = 'hays' then 'freiberuflich' end, ss.vertragsart, ds.vertragsart)) as vertrag_roh,
         coalesce(t.is_remote, fd.norm_ist_remote,
                  case when fm.remote_prozent is not null then case when fm.remote_prozent >= 100 then 1 else 0 end else fm.ist_remote end,
-                 case when lower(fl.location) like '%ferne%' or lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel)) like '%remote%' then 1 end) as ist_remote_roh,
+                 case when hy.ist_remote = 1 or ss.homeoffice = 'ganz' or ds.ist_remote = 1 then 1 end,
+                 case when lower(fl.location) like '%ferne%' or lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel, hy.titel, ss.titel, ds.titel)) like '%remote%' then 1 end) as ist_remote_roh,
         coalesce(t.is_hybrid, k.is_home_office,
                  case when fm.remote_prozent is not null then case when fm.remote_prozent between 1 and 99 then 1 else 0 end end,
-                 case when lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel)) like '%hybrid%' then 1 end) as ist_hybrid_roh,
+                 case when ss.homeoffice = 'teilweise' or (ds.ist_homeoffice = 1 and coalesce(ds.ist_remote, 0) = 0) then 1 end,
+                 case when lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel, hy.titel, ss.titel, ds.titel)) like '%hybrid%' then 1 end) as ist_hybrid_roh,
         coalesce(oc.ort_stelle, case when oc.ohne_ort = 1 then fs.ort end)                                    as ort_roh,
         case when oc.ort_stelle is null and oc.ohne_ort = 1 and fs.plz is not null then fs.quelle else 'stelle' end as ort_quelle,
-        concat_ws(' ', az.location_area, kd.region)                                     as location_area,
-        coalesce(kd.plz, case when oc.ohne_ort = 1 then fs.plz end)                     as plz_roh,
-        coalesce(fd.norm_land, td.country_code, kd.land, case when te.place like '%AUT%' then 'AT' end, fm.land, case when vg.art <> 'zuschlag' then 'AT' end) as land_roh,
+        concat_ws(' ', az.location_area, kd.region, ds.region)                          as location_area,
+        coalesce(kd.plz, ds.plz, case when oc.ohne_ort = 1 then fs.plz end)                     as plz_roh,
+        coalesce(fd.norm_land, td.country_code, kd.land, case when te.place like '%AUT%' then 'AT' end, fm.land, case when vg.art <> 'zuschlag' then 'AT' end,
+                 hy.land, ss.land, ds.land) as land_roh,
         coalesce(k.salary, fl.budget, fm.budget,
+                 case when ds.gehalt_min > 0 then concat(N'ab ', format(ds.gehalt_min, 'N0', 'de-DE'), N' EUR', case ds.gehalt_intervall when 'YEARLY' then N' jährlich' when 'MONTHLY' then N' monatlich' end) end,
                  case when vg.art = 'ausschreibung' and vg.wert > 0 then concat(format(vg.wert, 'N0', 'de-DE'), ' ', coalesce(vg.waehrung, 'EUR')) end,
                  case when az.salary_min is not null then concat(cast(cast(az.salary_min as int) as nvarchar(20)), ' - ', cast(cast(az.salary_max as int) as nvarchar(20))) end) as budget_text,
         case when fd.norm_budget_einheit = 'stunde' then fd.norm_budget_min end         as stundensatz_min,
@@ -151,6 +172,7 @@ basis as (
         s.aus_projektarbeit, s.aus_projekte_suche, coalesce(te.buyer_name, vg.auftraggeber) as buyer_name,
         coalesce(try_cast(te.deadline_date as date), case when vg.art = 'ausschreibung' then vg.abgabefrist end) as frist,
         vg.art as vergabe_art,
+        hy.ist_vermittler as vermittler_quelle,
         la.hk_firma
     from {{ ref('hub_stelle') }} h
     left join sicht s on s.hk_stelle = h.hk_stelle
@@ -168,18 +190,23 @@ basis as (
     left join {{ ref('sat_stelle__ted') }} te              on te.hk_stelle = h.hk_stelle and te.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__freelancermap') }} fm    on fm.hk_stelle = h.hk_stelle and fm.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__vergabe') }} vg          on vg.hk_stelle = h.hk_stelle and vg.dss_is_current = 'Y'
+    left join {{ ref('sat_stelle__hays') }} hy on hy.hk_stelle = h.hk_stelle and hy.dss_is_current = 'Y'
+    left join {{ ref('sat_stelle__stepstone') }} ss on ss.hk_stelle = h.hk_stelle and ss.dss_is_current = 'Y'
+    left join {{ ref('sat_stelle__derstandard') }} ds on ds.hk_stelle = h.hk_stelle and ds.dss_is_current = 'Y'
     left join link_aktuell la on la.hk_stelle = h.hk_stelle
     left join fb_sitz fs on fs.hk_firma = la.hk_firma
     outer apply (
         select coalesce(nullif(fd.norm_ort, ''), nullif(az.location_name, ''), nullif(kd.orte_text, ''), nullif(k.locations, ''), nullif(td.short_location, ''),
                         nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, ''),
-                        nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end) as ort_stelle,
+                        nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end,
+                        nullif(hy.ort, ''), nullif(ss.ort, ''), nullif(ds.ort, '')) as ort_stelle,
                case when coalesce(nullif(fd.norm_ort, ''), nullif(az.location_name, ''), nullif(kd.orte_text, ''), nullif(k.locations, ''), nullif(td.short_location, ''),
                                   nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, ''),
-                        nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end) is null
-                         and kd.plz is null and nullif(concat_ws(' ', az.location_area, kd.region), '') is null
+                        nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end,
+                        nullif(hy.ort, ''), nullif(ss.ort, ''), nullif(ds.ort, '')) is null
+                         and kd.plz is null and ds.plz is null and nullif(concat_ws(' ', az.location_area, kd.region, ds.region), '') is null
                          and coalesce(t.is_remote, fd.norm_ist_remote, 0) = 0
-                         and h.collision_code <> 'freelancermap' then 1 else 0 end as ohne_ort
+                         and h.collision_code not in ('freelancermap', 'hays') then 1 else 0 end as ohne_ort
     ) oc
     outer apply (   -- freelancermap: Eckdaten vor dem Text (NULL-Felder entfallen)
         select concat_ws(char(10) + char(10),
@@ -191,6 +218,13 @@ basis as (
                    nullif(fm.beschreibung, '')) as text
         where fm.hk_stelle is not null
     ) fm_text
+    outer apply (   -- hays: Eckdaten vor dem Text wie bei freelancermap; die Branche ist die des anonymen Endkunden
+        select concat_ws(char(10) + char(10),
+                   nullif(concat_ws(' | ', 'Start: ' + hy.start_text, 'Laufzeit: ' + cast(hy.laufzeit_monate as nvarchar(10)) + ' Monate',
+                                    'Remote-Anteil: ' + cast(hy.remote_prozent as nvarchar(10)) + ' %', 'Branche: ' + hy.branche), ''),
+                   nullif(hy.beschreibung, '')) as text
+        where hy.hk_stelle is not null
+    ) hy_text
     outer apply (   -- vergabe: beim Zuschlag zuerst der Anlass (wer, von wem, wie viel, bis wann), dann die Beschreibung
         select case when vg.art = 'zuschlag'
                     then concat_ws(char(10),
@@ -236,7 +270,7 @@ basis2 as (   -- Einsatzort aus dem Text hat Vorrang vor dem Feld "Ort" der Seit
            case when e.name_norm is not null then 'einsatzort_text' else b.ort_quelle end as ort_quelle,
            b.location_area,
            case when e.name_norm is not null then null else b.plz_roh end as plz_roh,
-           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist, b.vergabe_art, b.hk_firma
+           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist, b.vergabe_art, b.vermittler_quelle, b.hk_firma
     from basis b
     left join einsatz e on e.hk_stelle = b.hk_stelle
 ),
@@ -276,7 +310,7 @@ region as (
 ),
 
 firma as (
-    select hk_firma, firma_name, master_firma_bk from {{ ref('bv_firma_same_as') }}
+    select hk_firma, firma_name, name_norm, master_firma_bk from {{ ref('bv_firma_same_as') }}
 ),
 
 firma_attr as (
@@ -344,8 +378,11 @@ select
          when r.bundesland in ('Oberösterreich', 'Niederösterreich', 'Wien', 'Burgenland', 'Vorarlberg') then r.bundesland
          when coalesce(r.land_roh, '') in ('DE', 'CH', 'LI') then 'DACH'
          else 'unbekannt' end                                                           as region_gruppe,
-    fm.master_firma_bk, coalesce(fm.firma_name, r.buyer_name) as firma_name,
-    cast(coalesce(fa.ist_vermittler, 0) as int)                                         as ist_vermittler,
+    -- Hays ist immer der Vermittler: keine Master-Firma, damit daraus kein Firmen-Lead, kein Zweitsignal-Bonus und keine Firmengroesse entsteht
+    case when r.quelle <> 'hays' then fm.master_firma_bk end                            as master_firma_bk,
+    coalesce(fm.firma_name, r.buyer_name)                                               as firma_name,
+    fm.name_norm                                                                        as firma_norm,
+    cast(coalesce(fa.ist_vermittler, r.vermittler_quelle, 0) as int)                    as ist_vermittler,
     fa.mitarbeiter, ab.groessenklasse_code, fa.branche, fa.technologien, fa.konzern_hinweis, fa.fremde_jobdomain,
     r.budget_text, r.stundensatz_min, r.reaktionen,
     r.aus_projektarbeit, r.aus_projekte_suche,
@@ -355,4 +392,4 @@ cross apply (select case when r.quelle = 'website' and r.titel like N'Bildrechte
                          then substring(r.titel, charindex(N'Adobe Stock', r.titel) + 11, 2000) else r.titel end as t) tb
 left join firma fm on fm.hk_firma = r.hk_firma
 left join firma_attr fa on fa.hk_firma = r.hk_firma
-left join abschluss ab on ab.master_firma_bk = fm.master_firma_bk
+left join abschluss ab on ab.master_firma_bk = fm.master_firma_bk and r.quelle <> 'hays'

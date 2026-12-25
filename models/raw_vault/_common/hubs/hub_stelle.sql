@@ -1,9 +1,10 @@
 {#
     Hub: hub_stelle
-    Source: stg_lead_engine__{karriere,theirstack,website,freelancer,adzuna,ted,freelancermap,vergabe}_stelle (Multi-Source)
+    Source: stg_lead_engine__{karriere,theirstack,website,freelancer,adzuna,ted,freelancermap,vergabe,hays,stepstone,derstandard}_stelle (Multi-Source)
     Business Key: collision_code + stelle_bk (Anzeigen-ID der Quelle; website: Domain|Titel; vergabe: vergabe_id, bei Zuschlaegen je Auftragnehmer)
     Version: 2026-10-25 V1.0 Initialversion
     Version: 2026-12-25 Quellen freelancermap und vergabe; pre_hook verbreitert die Textspalten (der Code 'freelancermap' ist laenger als die bestehende Spalte)
+    Version: 2026-12-25 Quellen hays, stepstone und derstandard
 #}
 
 {{ config(
@@ -26,6 +27,9 @@ source_model:
   - "stg_lead_engine__ted_stelle"
   - "stg_lead_engine__freelancermap_stelle"
   - "stg_lead_engine__vergabe_stelle"
+  - "stg_lead_engine__hays_stelle"
+  - "stg_lead_engine__stepstone_stelle"
+  - "stg_lead_engine__derstandard_stelle"
 src_pk: "hk_stelle"
 src_nk:
   - "collision_code"

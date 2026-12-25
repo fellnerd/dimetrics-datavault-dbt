@@ -5,9 +5,10 @@
     "zweite relevante Gelegenheit derselben Firma").
     Grain: 1 Zeile je cluster_key.
     Lead-Typ je Quelle zuerst: freelancer A1 · ted A3 · vergabe: ausschreibung A3, zuschlag C (Auftragnehmer als Partner), vorinformation ohne Typ (im Score ausgeschlossen)
-    · freelancermap A2 (Projekt, auch wenn die Firma als Vermittler gilt); danach die Regeln fuer Stellenanzeigen.
+    · freelancermap und hays A2 (Projekt, auch wenn die Firma als Vermittler gilt); danach die Regeln fuer Stellenanzeigen.
     frist_am: Abgabefrist ueber alle Stellen des Clusters (spaeteste): fehlt sie bei TED, kommt sie aus den Vergabedaten.
     Version: 2026-12-25 V1.4 Quellen freelancermap und vergabe, frist_am
+    Version: 2026-12-25 V1.5 Quelle hays (A2)
     Version: 2026-11-02 V1.0 Initialversion (aus bv_gelegenheit_score ausgelagert)
     Version: 2026-11-05 V1.3 Controlling zaehlt als Kernthema im Titel nur mit Daten-Treffer im Titel oder mindestens controlling_daten_begriffe (Gewicht, 4) Begriffen im Text; fuer den KI-Deckel bleiben es 2
     Version: 2026-11-04 V1.2 "reporting" zaehlt nicht als Daten-Begriff im Text (Titeltreffer unveraendert)
@@ -170,7 +171,7 @@ basis as (
            case when r.quelle = 'freelancer' then 'A1'
                 when r.quelle = 'ted' then 'A3'
                 when r.quelle = 'vergabe' then case r.vergabe_art when 'ausschreibung' then 'A3' when 'zuschlag' then 'C' end
-                when r.quelle = 'freelancermap' then 'A2'
+                when r.quelle in ('freelancermap', 'hays') then 'A2'
                 when r.ist_vermittler = 1 and r.vertragsart in ('freiberuflich', 'projekt', 'befristet') then 'A2'
                 when r.aus_projektarbeit = 1 or r.aus_projekte_suche = 1 then 'A2'
                 when r.ist_vermittler = 1 then null

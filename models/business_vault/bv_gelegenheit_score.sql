@@ -2,7 +2,7 @@
     Business Vault (virtuell): bv_gelegenheit_score
     Grain: 1 Zeile je Cluster (bv_stelle_cluster, Repraesentant) = eine Gelegenheit. Alle Bausteine einzeln, Punkte aus ref_lead_engine__gewicht
            (Seed-Startwerte, ueberschrieben durch die Gewichte aus der Landing-Quelle suchprofil).
-    Lead-Typen: A1 freelancer.at | A3 Ausschreibung (TED, Vergabedaten) | A2 freelancermap, Vermittler mit Vertragsart freiberuflich/projekt/befristet, karriere Projektarbeit, TheirStack __projekte |
+    Lead-Typen: A1 freelancer.at | A3 Ausschreibung (TED, Vergabedaten) | A2 freelancermap, hays, Vermittler mit Vertragsart freiberuflich/projekt/befristet, karriere Projektarbeit, TheirStack __projekte |
                 C Partner (IT-Dienstleister/Beratung mit Themen-Treffer, Auftragnehmer eines oeffentlichen Zuschlags) | B1 Firmenstelle im Thema mit Interim/Karenz/Elternzeit/befristet,
                 > 45 Tage online oder neu ausgeschrieben | B2 sonst.
     ist_konzern: Mitarbeiter > Schwelle, Konzernhinweis oder fremde Jobdomain aus dem Impressum.

@@ -1,11 +1,11 @@
 {#
     Mart: fakt_stelle
     Grain: 1 Zeile je Stelle und Quelle (Lebenszyklus der Anzeige aus den Sichtungen).
-    Quellen: sat_stelle_sichtung__{karriere,theirstack,website,freelancer,adzuna,ted,freelancermap,vergabe}, hub_stelle,
+    Quellen: sat_stelle_sichtung__{karriere,theirstack,website,freelancer,adzuna,ted,freelancermap,vergabe,hays,stepstone,derstandard}, hub_stelle,
              link_stelle_firma (juengste Zuordnung), hub_firma
     datum_key = Datum der ersten Sichtung; zuletzt_gesehen_datum_key = Datum der letzten Sichtung.
-    ist_online = 1, wenn die Stelle im juengsten Lauf ihrer Quelle noch gefunden wurde. Fuer Adzuna, freelancermap und
-    vergabe NULL (die Quellen liefern nur Neues, ein Fehlen im juengsten Lauf sagt nichts ueber den Status).
+    ist_online = 1, wenn die Stelle im juengsten Lauf ihrer Quelle noch gefunden wurde. Fuer Adzuna, freelancermap,
+    vergabe, hays, stepstone und derstandard NULL (die Quellen liefern nur Neues, ein Fehlen im juengsten Lauf sagt nichts ueber den Status).
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['fact']) }}
 
@@ -33,6 +33,15 @@ WITH sichtung AS (
     UNION ALL
     SELECT hk_stelle, run_id, dss_load_date
     FROM {{ ref('sat_stelle_sichtung__vergabe') }}
+    UNION ALL
+    SELECT hk_stelle, run_id, dss_load_date
+    FROM {{ ref('sat_stelle_sichtung__hays') }}
+    UNION ALL
+    SELECT hk_stelle, run_id, dss_load_date
+    FROM {{ ref('sat_stelle_sichtung__stepstone') }}
+    UNION ALL
+    SELECT hk_stelle, run_id, dss_load_date
+    FROM {{ ref('sat_stelle_sichtung__derstandard') }}
 ),
 
 je_stelle AS (
@@ -72,8 +81,8 @@ SELECT
     CONVERT(INT, FORMAT(CAST(j.zuletzt_gesehen AS DATE), 'yyyyMMdd'))            AS zuletzt_gesehen_datum_key,
     CAST(j.anzahl_laeufe AS INT)                                                 AS anzahl_laeufe,
     CAST(DATEDIFF(DAY, j.erstmals_gesehen, j.zuletzt_gesehen) + 1 AS INT)        AS tage_sichtbar,
-    -- Adzuna, freelancermap und vergabe liefern nur Neues: "im juengsten Lauf nicht gesehen" heisst dort nicht "offline"
-    CASE WHEN h.collision_code IN ('adzuna', 'freelancermap', 'vergabe') THEN CAST(NULL AS INT)
+    -- Adzuna, freelancermap, vergabe, hays, stepstone und derstandard liefern nur Neues: "im juengsten Lauf nicht gesehen" heisst dort nicht "offline"
+    CASE WHEN h.collision_code IN ('adzuna', 'freelancermap', 'vergabe', 'hays', 'stepstone', 'derstandard') THEN CAST(NULL AS INT)
          WHEN j.letzter_run_id = r.letzter_run_id THEN 1 ELSE 0 END               AS ist_online,
     j.letzter_run_id,
     j.zuletzt_gesehen                                                            AS dss_load_date,
