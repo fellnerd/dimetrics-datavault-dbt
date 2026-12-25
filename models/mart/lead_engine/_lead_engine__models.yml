@@ -554,7 +554,7 @@ models:
       - name: geschaeftsfuehrung
         description: "Geschäftsführung laut Firmenbuch-Auszug. Leer, wenn unbekannt."
       - name: website
-        description: "Website der Firma, nur wenn die Domain bekannt ist (auch bei Firmen mit Firmenbuchnummer)."
+        description: "Website der Firma: aus der bekannten Domain, sonst die von der Einzelprüfung gefundene Website. Leer, wenn unbekannt."
       - name: anzahl_gelegenheiten
         description: "Zahl der Gelegenheiten der Firma in den letzten 30 Tagen."
       - name: auftrag_id

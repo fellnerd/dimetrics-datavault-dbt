@@ -10,12 +10,15 @@
       'angefordert' zuerst nicht abgelehnte, dann A2 mit Urteil A, dann B1/B2, dann Urteil, Alter der Anzeige, ki_score, vorscore). rang: angeforderte Firmen zuerst (aeltester Auftrag
       zuerst), danach recruiter vor fach, A vor B, Anzeige bis 14 Tage vor bis 60 Tagen vor aelteren, ki_score, vorscore.
     such_art: 'recruiter' (lead_typ A2: gesucht wird, wer das Projekt besetzt) oder 'fach' (alle anderen).
-    website: Domain der Firma, wenn der Master 'd:<Domain>' ist oder bei Master 'fn:' eine Domain bekannt ist (lead_firmen.domain).
+    website: Domain der Firma, wenn der Master 'd:<Domain>' ist oder bei Master 'fn:' eine Domain bekannt ist (lead_firmen.domain); sonst die
+      juengste nicht verworfene Website aus steuerung.firma_angabe (von der Einzelpruefung gefunden). Ein im Board mit "Stimmt nicht" verworfener
+      Wert gilt fuer die Firma auch dann nicht, wenn er erneut gemeldet wird. Ohne die Tabelle (vor Board-Migration 014) entfaellt der Rueckfall.
     bekannte_kontakte: vorhandene Ansprechpersonen der Firma (Standardprofil), "Name (Profil-Adresse) | ...", auf 4.000 Zeichen gekuerzt.
     Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 009): keine Auftraege, grund 'neu', auftrag_id, auftrag_hinweis und
       bekannte_kontakte leer; nach der Migration ist ein dbt-Lauf noetig.
     Schluessel: firma_id (varchar, erste Spalte).
     Quellen: lead_gelegenheiten, lead_firmen, landing.lead_engine_ki_bewertung, steuerung.* (live)
+    Version: 2026-12-26 V1.4 website ersatzweise aus steuerung.firma_angabe
     Version: 2026-12-25 V1.3 Recruiter-Suche (A2 mit Urteil A), Spalte such_art, frische Anzeigen zuerst
     Version: 2026-12-25 V1.1 Einzelpruefung aus dem Board: Auftraege, grund, bekannte_kontakte, website auch bei Master 'fn:'
     Version: 2026-12-25 V1.0 Erste Fassung
@@ -25,6 +28,8 @@
 
 {#- Board-Migration 009: Auftraege mit erstellt_am -#}
 {%- set mit_auftraegen = lead_engine_hat_spalte('ki_auftrag', 'erstellt_am') %}
+{#- Board-Migration 014: von Claude gefundene Firmenangaben -#}
+{%- set mit_angaben = lead_engine_hat_spalte('firma_angabe', 'firma_id') %}
 
 {#- Alter der Anzeige: 0 = bis 14 Tage, 1 = bis 60 Tage, 2 = aelter oder unbekannt -#}
 {%- set alter_stufe = "case when g.veroeffentlicht_am >= dateadd(day, -14, cast(getdate() as date)) then 0 when g.veroeffentlicht_am >= dateadd(day, -60, cast(getdate() as date)) then 1 else 2 end" %}
@@ -58,7 +63,17 @@ kandidat as (
       and case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end = 0
       and not exists (select 1 from {{ source('steuerung', 'kontakt_suche') }} s
                       where s.firma_id = g.firma_id and s.gesucht_am >= dateadd(day, -30, sysutcdatetime()))
-){% if mit_auftraegen %},
+){% if mit_angaben %},
+
+angabe_website as (   -- juengste nicht verworfene Website je Firma
+    select x.firma_id, x.wert
+    from (select a.firma_id, a.wert, row_number() over (partition by a.firma_id order by a.stand desc, a.angabe_id desc) as rn
+          from {{ source('steuerung', 'firma_angabe') }} a
+          where a.art = 'website'
+            and not exists (select 1 from {{ source('steuerung', 'firma_angabe') }} v
+                            where v.firma_id = a.firma_id and v.art = a.art and v.wert = a.wert and v.verworfen_am is not null)) x
+    where x.rn = 1
+){% endif %}{% if mit_auftraegen %},
 
 auftrag as (   -- offene Suchauftraege aus dem Board, je Firma der aelteste
     select x.firma_id, x.auftrag_id, x.hinweis, x.erstellt_am
@@ -132,8 +147,8 @@ select
     k.firma_name,
     {%- endif %}
     f.geschaeftsfuehrung,
-    case when f.master_firma_bk like 'd:%' then concat('https://', substring(f.master_firma_bk, 3, 400))
-         when f.master_firma_bk like 'fn:%' and f.domain is not null then concat('https://', f.domain) end as website,
+    {% if mit_angaben %}coalesce({% endif %}case when f.master_firma_bk like 'd:%' then concat('https://', substring(f.master_firma_bk, 3, 400))
+         when f.master_firma_bk like 'fn:%' and f.domain is not null then concat('https://', f.domain) end{% if mit_angaben %}, w.wert){% endif %} as website,
     f.anzahl_gelegenheiten,
     {% if mit_auftraegen -%}
     cast(k.auftrag_id as varchar(20))                                           as auftrag_id,
@@ -144,6 +159,9 @@ select
 from zeile k
 left join {{ ref('lead_firmen') }} f on f.firma_id = k.firma_id
 left join bekannt b on b.firma_id = k.firma_id
+    {%- if mit_angaben %}
+left join angabe_website w on w.firma_id = k.firma_id
+    {%- endif %}
     {%- else -%}
     cast(null as varchar(20))                                                   as auftrag_id,
     cast(null as nvarchar(1000))                                                as auftrag_hinweis,
@@ -152,5 +170,8 @@ left join bekannt b on b.firma_id = k.firma_id
     cast(case when k.lead_typ = 'A2' then 'recruiter' else 'fach' end as varchar(9)) as such_art
 from kandidat k
 left join {{ ref('lead_firmen') }} f on f.firma_id = k.firma_id
+    {%- if mit_angaben %}
+left join angabe_website w on w.firma_id = k.firma_id
+    {%- endif %}
 where k.rn = 1
     {%- endif %}
