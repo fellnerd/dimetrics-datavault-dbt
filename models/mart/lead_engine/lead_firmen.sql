@@ -7,6 +7,7 @@
            fuer den MCP (Data API builder) zu langsam. Alle Spalten wie bisher in lead_firmen_v, ohne ki_*; zusaetzlich groessenklasse_code.
     Schluessel: firma_id (varchar, Hash des Masters); PK-Index, dazu Index auf bester_vorscore.
     Quellen: bv_gelegenheit_score, bv_stelle_cluster, bv_stelle_thema, Firmenbuch-Satelliten
+    Version: 2026-12-25 V1.3 domain je Master (fuer website in lead_kontakt_offen_v bei Master 'fn:')
     Version: 2026-11-04 V1.0 Aus lead_firmen_v (V1.0) als Tabelle materialisiert
     Version: 2026-12-25 V1.2 fn auch aus den Vergabedaten (Auftragnehmer eines Zuschlags), wenn das Firmenbuch keine liefert
     Version: 2026-11-04 V1.1 ist_personalvermittlung (Merkmal der Firma, nicht in der View)
@@ -100,10 +101,10 @@ abschluss as (   -- Kennzahlen des juengsten Jahresabschlusses je Master (ueber 
     where x.rn = 1
 ),
 
-mn as (   -- ein normierter Firmenname je Master (die View bv_firma_same_as ist teuer: einmal auswerten, nicht je Zeile)
-    select f.master_firma_bk, min(f.name_norm) as name_norm
+mn as (   -- ein normierter Firmenname und eine Domain je Master (die View bv_firma_same_as ist teuer: einmal auswerten, nicht je Zeile)
+    select f.master_firma_bk, min(nullif(f.name_norm, '')) as name_norm, cast(min(f.domain) as nvarchar(400)) as domain
     from {{ ref('bv_firma_same_as') }} f
-    where f.name_norm <> '' and f.master_firma_bk in (select master_firma_bk from je_firma)
+    where f.master_firma_bk in (select master_firma_bk from je_firma)
     group by f.master_firma_bk
 ),
 
@@ -148,6 +149,7 @@ select
     fbk.ereignis_text                                                               as firmenbuch_ereignisse,
     st.status, st.datum                                                             as status_am,
     jf.ist_personalvermittlung,
+    mn.domain,
     cast(getdate() as datetime2(6))                                                 as dss_load_date,
     cast('bv_gelegenheit_score' as varchar(50))                                     as dss_record_source
 from g b

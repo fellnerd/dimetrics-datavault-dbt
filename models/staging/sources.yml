@@ -18,7 +18,7 @@ sources:
       - name: firma_status
         description: Status je Firma (zielfirma, beobachten, gesperrt), gesperrt_bis leer = unbefristet
       - name: ki_auftrag
-        description: Angeforderte Neubewertungen (art neu_bewerten) und Rueckmeldungen zum KI-Urteil
+        description: Auftraege aus dem Board (art neu_bewerten, kontakte_suchen, kontakt_pruefen; ab Migration 006 mit erstellt_am, firma_id, kontakt_id) und Rueckmeldungen zum KI-Urteil
       - name: kontakt
         description: Ansprechpersonen zu Firmen (nur berufliche Angaben); Claude-Job oder Board. Wird nach 90 Tagen ohne Ansprache geloescht, deshalb nicht historisieren.
       - name: kontakt_bewertung
