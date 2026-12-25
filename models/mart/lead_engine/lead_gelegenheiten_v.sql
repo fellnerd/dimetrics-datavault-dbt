@@ -11,18 +11,21 @@
     Status: live aus dem Board (steuerung.gelegenheit_status), sonst Lead-Status aus dem Suchprofil. Im Board bearbeitete Gelegenheiten bleiben sichtbar
             (Status-Spalte), ebenso Firmen, die dort gesperrt sind (ist_firma_gesperrt = 1). Nur Status aus dem Suchprofil und dessen
             Sperrliste schliessen die Gelegenheit aus (bleibt mit Grund in bv_gelegenheit_score).
-    KI-Urteil: ki_* (juengstes Urteil je gelegenheit_id).
+    KI-Urteil: ki_* (juengstes Urteil je gelegenheit_id); ki_erstbewertet_am = fruehestes Urteil, ebenfalls live.
+    gefunden_am: Abrufzeitpunkt (UTC) der ersten Sichtung, aus der Tabelle.
     Quellen: lead_gelegenheiten, landing.lead_engine_ki_bewertung
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.1 Duenne View auf der Tabelle lead_gelegenheiten (MCP-Laufzeit)
     Version: 2026-12-20 V1.2 firma_id ergaenzt (Schluessel zu lead_firmen_v fuer das Lead Engine Board)
     Version: 2026-12-25 V1.3 Status live aus dem Board, neue Spalte ist_firma_gesperrt
+    Version: 2026-12-25 V1.4 neue Spalten gefunden_am und ki_erstbewertet_am (am Ende)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
 with ki as (   -- juengstes KI-Urteil je Gelegenheit, live aus der Eingangstabelle (Index gelegenheit_id, bewertet_am desc)
     select x.*
-    from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn
+    from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn,
+                 min(k.bewertet_am) over (partition by k.gelegenheit_id) as erstbewertet_am
           from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k) x
     where x.rn = 1
 )
@@ -44,7 +47,9 @@ select
     case when gs.status is null or gs.status = 'neu' then t.status_am else cast(gs.geaendert_am as date) end   as status_am,
     ki.ki_einstufung, ki.ki_score, ki.ki_begruendung, ki.ki_anlass, ki.ki_naechster_schritt, ki.ki_baustein,
     ki.bewertet_am                                                               as ki_bewertet_am,
-    cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt
+    cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt,
+    t.gefunden_am,
+    ki.erstbewertet_am                                                           as ki_erstbewertet_am
 from {{ ref('lead_gelegenheiten') }} t
 left join ki on ki.gelegenheit_id = t.gelegenheit_id
 left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = t.gelegenheit_id{{ lead_engine_standard_profil('gs', 'gelegenheit_status') }}
