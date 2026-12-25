@@ -25,6 +25,7 @@
     Version: 2026-11-03 V1.0 Erste Fassung
     Version: 2026-11-04 V1.2 ohne Dubletten
     Version: 2026-11-04 V1.1 Duenne View auf den Tabellen (MCP-Laufzeit), inhalt_geaendert_am vorberechnet
+    Version: 2026-12-25 V1.6 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -34,7 +35,7 @@
 with ki as (   -- juengstes Urteil je Gelegenheit, live
     select x.gelegenheit_id, x.ki_einstufung, x.bewertet_am
     from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn
-          from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k) x
+          from {{ lead_engine_ki_urteile() }} k) x
     where x.rn = 1
 ),
 
