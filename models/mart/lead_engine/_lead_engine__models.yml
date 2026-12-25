@@ -123,9 +123,11 @@ models:
 
   - name: lead_firmen
     description: |
-      Tabelle (Tageslauf) hinter lead_firmen_v und lead_ki_offen_v: dieselben Spalten ohne ki_*, zusätzlich groessenklasse_code. Wird nicht direkt
+      Tabelle (Tageslauf) hinter lead_firmen_v und lead_ki_offen_v: dieselben Spalten ohne ki_*, zusätzlich groessenklasse_code und domain. Wird nicht direkt
       abgefragt (der MCP liest die Views).
     columns:
+      - name: domain
+        description: "Website-Domain der Firma ohne Protokoll: die bei den meisten Quellfirmen steht. Leer, wenn keine bekannt ist. Speist website in lead_kontakt_offen_v."
       - name: firma_id
         data_tests: [not_null, unique]
       - name: bester_vorscore
