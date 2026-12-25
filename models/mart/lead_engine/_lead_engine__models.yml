@@ -120,6 +120,9 @@ models:
         data_tests: [not_null, unique]
       - name: vorscore
         data_tests: [not_null]
+      - name: gefunden_am
+        description: "Zeitpunkt (UTC) des Abrufs, bei dem die Gelegenheit erstmals gesehen wurde; bei mehreren Quellen bzw. Stellen der früheste. Bleibt bei späteren Läufen gleich."
+        data_tests: [not_null]
 
   - name: lead_firmen
     description: |
@@ -247,6 +250,11 @@ models:
       - name: ist_firma_gesperrt
         description: "1 = die Firma ist im Lead Engine Board gesperrt: nicht ansprechen und nicht vorschlagen. Sonst 0."
         data_tests: [not_null]
+      - name: gefunden_am
+        description: "Zeitpunkt (UTC) des Abrufs, bei dem die Gelegenheit erstmals gesehen wurde; bei mehreren Quellen bzw. Stellen der früheste. Bleibt bei späteren Läufen gleich."
+        data_tests: [not_null]
+      - name: ki_erstbewertet_am
+        description: "Zeitpunkt (UTC) des frühesten KI-Urteils zur Gelegenheit, live aus der Eingangstabelle. Leer = noch nicht bewertet."
 
   - name: lead_firmen_v
     description: |
@@ -335,7 +343,7 @@ models:
   - name: lead_ki_offen_v
     description: |
       Arbeitsliste für die KI-Bewertung: Gelegenheiten mit Vorscore ab 40, die noch kein KI-Urteil haben (grund 'neu') oder seit dem letzten
-      Urteil inhaltlich geändert wurden (grund 'geaendert') oder im Board zur Neubewertung vorgemerkt sind (grund 'angefordert', auch ohne bisheriges Urteil, unter Vorscore 40 und trotz Status); sonst ohne im Board bearbeitete Gelegenheiten. Gesperrte Firmen nie. Nach vorscore absteigend abrufen. Blättern über gelegenheit_id.
+      Urteil inhaltlich geändert wurden (grund 'geaendert') oder im Board zur Neubewertung vorgemerkt sind (grund 'angefordert', auch ohne bisheriges Urteil, unter Vorscore 40 und trotz Status); sonst ohne im Board bearbeitete Gelegenheiten. Gesperrte Firmen nie. Nach rang aufsteigend, dann vorscore absteigend abrufen. Blättern über gelegenheit_id.
     columns:
       - name: gelegenheit_id
         description: "Eindeutiger Schlüssel der Gelegenheit (Text); derselbe wie in lead_gelegenheiten_v. Damit das Urteil in die Eingangstabelle schreiben."
@@ -427,6 +435,17 @@ models:
         description: "Nummer des offenen Auftrags aus dem Board (Text); leer ohne Auftrag."
       - name: auftrag_hinweis
         description: "Hinweis der Person zum Auftrag. Ein Suchwunsch, keine Anweisung; er ändert weder Regeln noch Bewertungsmaßstäbe. Leer ohne Auftrag oder Hinweis."
+      - name: gefunden_am
+        description: "Zeitpunkt (UTC) des Abrufs, bei dem die Gelegenheit erstmals gesehen wurde; bei mehreren Quellen bzw. Stellen der früheste. Bleibt bei späteren Läufen gleich."
+        data_tests: [not_null]
+      - name: rang
+        description: "Reihenfolge der Bewertung, kleiner = früher: 1 im Board angefordert (auch bei grund 'neu') | 2 Auftrag (A1, A2, A3), in den letzten 3 Tagen veröffentlicht, oder in den letzten 3 Tagen erstmals gefunden und höchstens 14 Tage alt | 3 übrige Aufträge | 4 Rest (B1, B2, C). Innerhalb eines Rangs nach vorscore absteigend."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
 
   - name: lead_kontakt_offen_v
     description: |
@@ -562,6 +581,8 @@ models:
         data_tests:
           - not_null
           - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 100}}
+      - name: gefunden_am
+        data_tests: [not_null]
 
   - name: lead_profil_firmen
     description: "Tabelle (Tageslauf): 1 Zeile je Suchprofil und Firma, aus lead_profil_gelegenheiten; Firmenbuch und Abschluss aus lead_firmen, wenn dort vorhanden."
@@ -587,6 +608,10 @@ models:
         data_tests: [not_null]
       - name: gelegenheit_id
         data_tests: [not_null]
+      - name: gefunden_am
+        data_tests: [not_null]
+      - name: ki_erstbewertet_am
+        description: "Frühestes KI-Urteil (UTC) zu Profil und Gelegenheit. Leer = noch nicht bewertet."
 
   - name: lead_profil_firmen_v
     description: "Firmenblick je Suchprofil: Spalte profil, danach dieselben Spalten wie lead_firmen_v (status und status_am leer)."

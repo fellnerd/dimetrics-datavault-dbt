@@ -13,10 +13,13 @@
       nach der Migration ist ein dbt-Lauf noetig.
     datenstand_am: Ladezeit des Marts; ist sie nicht von heute, sind die Daten veraltet.
     Dubletten (gleicher Titel vom gleichen Auftraggeber, innerhalb von 30 Tagen veroeffentlicht) erscheinen nur einmal (die fruehere), siehe lead_gelegenheiten.ist_dublette.
-    Sortierung der Ausgabe: vorscore absteigend (ORDER BY im Abruf). Schluessel gelegenheit_id (varchar, erste Spalte).
+    rang (kleiner = frueher): 1 im Board angefordert (auch bei grund 'neu') · 2 Auftrag A1/A2/A3, veroeffentlicht in den letzten 3 Tagen, oder
+      in den letzten 3 Tagen gefunden und hoechstens 14 Tage alt · 3 uebrige Auftraege · 4 Rest. Tage nach Kalender (UTC).
+    Sortierung der Ausgabe: rang aufsteigend, dann vorscore absteigend (ORDER BY im Abruf). Schluessel gelegenheit_id (varchar, erste Spalte).
     Duenne View auf lead_gelegenheiten und lead_firmen (Tageslauf). Live nur: Ausschluss bereits bewerteter Gelegenheiten ueber
     landing.lead_engine_ki_bewertung (juengstes Urteil je Gelegenheit).
     Quellen: lead_gelegenheiten, lead_firmen, landing.lead_engine_ki_bewertung, steuerung.* (live)
+    Version: 2026-12-25 V1.5 neue Spalten gefunden_am und rang (am Ende)
     Version: 2026-12-25 V1.4 Einzelpruefung aus dem Board: offener Auftrag gilt trotz Status, auftrag_id, auftrag_hinweis
     Version: 2026-12-25 V1.3 Rueckkanal aus dem Board (Status, Sperre, Neu bewerten), datenstand_am
     Version: 2026-11-03 V1.0 Erste Fassung
@@ -77,7 +80,15 @@ select
     ki.bewertet_am                                                                 as ki_bewertet_am,
     g.dss_load_date                                                                as datenstand_am,
     cast(a.auftrag_id as varchar(20))                                              as auftrag_id,
-    a.hinweis                                                                      as auftrag_hinweis
+    a.hinweis                                                                      as auftrag_hinweis,
+    g.gefunden_am,
+    cast(case when a.angefordert_am is not null and (ki.gelegenheit_id is null or a.angefordert_am > ki.bewertet_am) then 1
+              when g.lead_typ in ('A1', 'A2', 'A3')
+                   and (g.veroeffentlicht_am >= dateadd(day, -3, cast(getdate() as date))
+                        or (g.gefunden_am >= cast(dateadd(day, -3, cast(getdate() as date)) as datetime2(6))
+                            and g.veroeffentlicht_am >= dateadd(day, -14, cast(getdate() as date)))) then 2
+              when g.lead_typ in ('A1', 'A2', 'A3') then 3
+              else 4 end as int)                                                   as rang
 from {{ ref('lead_gelegenheiten') }} g
 left join ki on ki.gelegenheit_id = g.gelegenheit_id
 left join {{ ref('lead_firmen') }} f on f.firma_id = g.firma_id

@@ -9,6 +9,7 @@
            Titel, Text, Ort, Vertrag, Budget oder Frist bzw. neue Quelle; Grundlage fuer 'geaendert' in lead_ki_offen_v).
     Zusaetzlich: ist_personalvermittlung (Merkmal der Firma/des Textes, Seed lead_engine_regel) und ist_dublette (1 = gleicher Titel vom gleichen Auftraggeber, innerhalb
            von 30 Tagen schon frueher veroeffentlicht; lead_ki_offen_v zeigt nur die erste).
+    gefunden_am: Abrufzeitpunkt (UTC) der ersten Sichtung ueber alle Stellen des Clusters (Macro lead_engine_gefunden_cte).
     Schluessel: gelegenheit_id (char(32)); PK-Index, dazu Index auf vorscore absteigend.
     Quellen: bv_gelegenheit_score, bv_stelle_cluster, Stellen-Satelliten
     Version: 2026-11-04 V1.0 Aus lead_gelegenheiten_v (V1.0) als Tabelle materialisiert
@@ -17,6 +18,7 @@
                           Titelbereinigung in bv_stelle_merkmale macht alte Leads nicht 'geaendert'
     Version: 2026-12-25 V1.4 Quellen hays, stepstone und derstandard im Fingerabdruck
     Version: 2026-12-25 V1.2 inhalt_geaendert_am ueber Inhalts-Fingerabdruck statt Ladezeit (445 von 512 Wiederholungsurteilen waren unnoetig)
+    Version: 2026-12-25 V1.5 gefunden_am
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
           post_hook=["{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 1) }}", "{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 2) }}", "{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 3) }}"]) }}
@@ -54,7 +56,9 @@ geaendert as (
       -- StepStone/derStandard als Zwilling einer bisherigen Quelle: der Lead zeigt weiter deren Zeile
       and not (x.q in ('stepstone', 'derstandard') and s.quelle not in ('stepstone', 'derstandard'))
     group by c.cluster_key
-)
+),
+
+{{ lead_engine_gefunden_cte() }}
 
 select
     s.cluster_key                                                                as gelegenheit_id,
@@ -82,8 +86,10 @@ select
     g.inhalt_geaendert_am,
     s.ist_personalvermittlung,
     cast(case when d.cluster_key is not null then 1 else 0 end as int)         as ist_dublette,
+    cast(f.gefunden_am as datetime2(6))                                          as gefunden_am,
     cast(getdate() as datetime2(6))                                              as dss_load_date,
     cast('bv_gelegenheit_score' as varchar(50))                                  as dss_record_source
 from s
 left join geaendert g on g.cluster_key = s.cluster_key
 left join dublette d on d.cluster_key = s.cluster_key
+left join gefunden f on f.cluster_key = s.cluster_key

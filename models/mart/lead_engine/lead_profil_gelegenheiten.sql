@@ -18,6 +18,7 @@
     (je Profil) und inhalt_geaendert_am (wie lead_gelegenheiten).
     Schluessel: (profil, gelegenheit_id), dazu Index (profil, vorscore desc).
     Version: 2026-12-25 V1.0 Initialversion
+    Version: 2026-12-25 V1.1 gefunden_am (wie lead_gelegenheiten)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
           post_hook=["alter table {{ this }} alter column [profil] varchar(40) not null",
@@ -113,7 +114,9 @@ geaendert as (
     where not (x.q in ('freelancermap', 'vergabe', 'hays') and b.quelle in ('ted', 'freelancer'))
       and not (x.q in ('stepstone', 'derstandard') and b.quelle not in ('stepstone', 'derstandard'))
     group by c.cluster_key
-)
+),
+
+{{ lead_engine_gefunden_cte() }}
 
 select
     b.profil,
@@ -158,7 +161,9 @@ select
     b.master_firma_bk, b.branche, b.ist_vermittler, b.ist_personalvermittlung, b.erste_sichtung, b.letzte_sichtung,
     cast(b.q_dublette as int)                                                    as ist_dublette,
     g.inhalt_geaendert_am,
+    cast(f.gefunden_am as datetime2(6))                                          as gefunden_am,
     cast(getdate() as datetime2(6))                                              as dss_load_date,
     cast('bv_gelegenheit_score' as varchar(50))                                  as dss_record_source
 from dublette b
 left join geaendert g on g.cluster_key = b.cluster_key
+left join gefunden f on f.cluster_key = b.cluster_key
