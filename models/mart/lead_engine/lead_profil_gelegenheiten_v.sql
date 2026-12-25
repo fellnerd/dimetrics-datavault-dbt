@@ -4,12 +4,14 @@
     Duenne View: Tabelle lead_profil_gelegenheiten + live das juengste Urteil aus landing.lead_engine_profil_bewertung, der Status je Profil
     (steuerung.gelegenheit_status) und die Firmensperre (steuerung.firma_status, gilt fuer alle Profile).
     Version: 2026-12-25 V1.0 Initialversion
+    Version: 2026-12-25 V1.1 gefunden_am und ki_erstbewertet_am (je Profil), wie lead_gelegenheiten_v
 #}
 {{ config(materialized='view', tags=['report']) }}
 
 with ki as (
     select x.*
-    from (select k.*, row_number() over (partition by k.profil, k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn
+    from (select k.*, row_number() over (partition by k.profil, k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn,
+                 min(k.bewertet_am) over (partition by k.profil, k.gelegenheit_id) as erstbewertet_am
           from {{ source('lead_engine', 'lead_engine_profil_bewertung') }} k) x
     where x.rn = 1
 )
@@ -32,7 +34,9 @@ select
     case when gs.status is null or gs.status = 'neu' then null else cast(gs.geaendert_am as date) end as status_am,
     ki.ki_einstufung, ki.ki_score, ki.ki_begruendung, ki.ki_anlass, ki.ki_naechster_schritt, ki.ki_baustein,
     ki.bewertet_am                                                               as ki_bewertet_am,
-    cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt
+    cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt,
+    t.gefunden_am,
+    ki.erstbewertet_am                                                           as ki_erstbewertet_am
 from {{ ref('lead_profil_gelegenheiten') }} t
 left join ki on ki.profil = t.profil and ki.gelegenheit_id = t.gelegenheit_id
 left join {{ lead_engine_profil_tabelle('gelegenheit_status', "cast(null as varchar(40)) as profil, cast(null as varchar(200)) as gelegenheit_id, cast(null as varchar(20)) as status, cast(null as datetime2(3)) as geaendert_am") }} gs
