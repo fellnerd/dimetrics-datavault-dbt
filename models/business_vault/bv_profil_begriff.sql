@@ -9,6 +9,9 @@
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
 
+-- Abhaengigkeit zur Quelle lead_engine: der Tageslauf (Dagster) waehlt 'source:lead_engine+', sonst fehlt das Modell dort.
+-- depends_on: {{ source('lead_engine', 'lead_engine_datei') }}
+
 with profil as (
     {{ lead_engine_profile() }}
 ),
