@@ -58,7 +58,7 @@ zweite as (   -- weitere relevante Gelegenheit derselben Master-Firma in den let
     select b1.cluster_key, count(*) as andere
     from basis b1
     join basis b2 on b2.master_firma_bk = b1.master_firma_bk and b2.cluster_key <> b1.cluster_key
-    where b1.master_firma_bk is not null and b2.thema_roh > 0 and b2.letzte_sichtung >= dateadd(day, -60, cast(getdate() as date))
+    where b1.master_firma_bk is not null and b2.thema_roh > 0 and b2.cluster_nur_profil = 0 and b2.letzte_sichtung >= dateadd(day, -60, cast(getdate() as date))
     group by b1.cluster_key
 ),
 
@@ -107,7 +107,8 @@ markiert as (
            ls.status                                                   as status_roh,
            ls.datum                                                    as status_am,
            sp.sperr_grund,
-           case when p.vergabe_art = 'vorinformation' then 'Vorinformation, noch keine Ausschreibung'
+           case when p.cluster_nur_profil = 1 then 'Nur fuer ein anderes Suchprofil gefunden'
+                when p.vergabe_art = 'vorinformation' then 'Vorinformation, noch keine Ausschreibung'
                 when p.vergabe_art = 'zuschlag' and p.master_firma_bk is null then 'Zuschlag ohne Firma als Auftragnehmer'
                 when p.vergabe_art = 'zuschlag' and p.veroeffentlicht_am < dateadd(day, -30, cast(getdate() as date)) then 'Zuschlag aelter als 30 Tage'
                 when p.quelle = 'vergabe' and p.lead_typ is null then 'Vergabedaten: unbekannte Art'

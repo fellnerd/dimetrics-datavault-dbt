@@ -42,30 +42,7 @@ dublette as (   -- gleicher Titel (klein, getrimmt) und gleicher Auftraggeber, V
                          or (b.veroeffentlicht_am = a.veroeffentlicht_am and b.cluster_key < a.cluster_key)))
 ),
 
-inhalt as (   -- Fingerabdruck dessen, was fuer das KI-Urteil zaehlt (Titel, Text, Ort, Vertrag, Budget, Frist); Datum, Gehalt, Links und Zaehler fehlen bewusst
-    select hk_stelle, dss_load_date, 'karriere' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(employment_types as nvarchar(max)), ''), coalesce(cast(locations as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__karriere') }}
-    union all select hk_stelle, dss_load_date, 'karriere_text' as q, hashbytes('SHA2_256', coalesce(summary, '')) as h from {{ ref('sat_stelle__karriere_text') }}
-    union all select hk_stelle, dss_load_date, 'karriere_detail' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(employment_type as nvarchar(max)), ''), coalesce(cast(orte_text as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__karriere_detail') }}
-    union all select hk_stelle, dss_load_date, 'theirstack' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(location as nvarchar(max)), ''), coalesce(cast(is_remote as nvarchar(max)), ''), coalesce(cast(is_hybrid as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__theirstack') }}
-    union all select hk_stelle, dss_load_date, 'theirstack_detail' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(employment_statuses as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__theirstack_detail') }}
-    union all select hk_stelle, dss_load_date, 'freelancer' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(budget as nvarchar(max)), ''), coalesce(cast(location as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__freelancer') }}
-    union all select hk_stelle, dss_load_date, 'freelancer_detail' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(norm_ort as nvarchar(max)), ''), coalesce(cast(norm_ist_remote as nvarchar(max)), ''), coalesce(cast(norm_budget_min as nvarchar(max)), ''), coalesce(cast(norm_budget_max as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__freelancer_detail') }}
-    union all select hk_stelle, dss_load_date, 'adzuna' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(title as nvarchar(max)), ''), coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(location_name as nvarchar(max)), ''), coalesce(cast(contract_type as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__adzuna') }}
-    union all select hk_stelle, dss_load_date, 'website' as q, hashbytes('SHA2_256', coalesce(title, '')) as h from {{ ref('sat_stelle__website') }}
-    union all select hk_stelle, dss_load_date, 'ted' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(description as nvarchar(max)), ''), coalesce(cast(deadline_date as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__ted') }}
-    union all select hk_stelle, dss_load_date, 'freelancermap' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(land as nvarchar(max)), ''), coalesce(cast(remote_prozent as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''), coalesce(cast(budget as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__freelancermap') }}
-    union all select hk_stelle, dss_load_date, 'vergabe' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(abgabefrist as nvarchar(max)), ''), coalesce(cast(wert as nvarchar(max)), ''), coalesce(cast(laufzeit_ende as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__vergabe') }}
-    union all select hk_stelle, dss_load_date, 'hays' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(land as nvarchar(max)), ''), coalesce(cast(remote_prozent as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__hays') }}
-    -- stepstone: ohne Anriss, er haengt vom Suchbegriff ab
-    union all select hk_stelle, dss_load_date, 'stepstone' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(homeoffice as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__stepstone') }}
-    union all select hk_stelle, dss_load_date, 'derstandard' as q, hashbytes('SHA2_256', concat_ws('|', coalesce(cast(titel as nvarchar(max)), ''), coalesce(cast(beschreibung as nvarchar(max)), ''), coalesce(cast(ort as nvarchar(max)), ''), coalesce(cast(ist_homeoffice as nvarchar(max)), ''), coalesce(cast(vertragsart as nvarchar(max)), ''), coalesce(cast(gehalt_min as nvarchar(max)), ''))) as h from {{ ref('sat_stelle__derstandard') }}
-),
-
-inhalt_neu as (   -- erste Zeile je Stelle und Satellit oder geaenderter Fingerabdruck
-    select x.hk_stelle, x.dss_load_date, x.q
-    from (select i.*, lag(i.h) over (partition by i.hk_stelle, i.q order by i.dss_load_date) as h_vorher from inhalt i) x
-    where x.h_vorher is null or x.h <> x.h_vorher
-),
+{{ lead_engine_inhalt_cte() }},
 
 geaendert as (
     select c.cluster_key, max(x.dss_load_date) as inhalt_geaendert_am

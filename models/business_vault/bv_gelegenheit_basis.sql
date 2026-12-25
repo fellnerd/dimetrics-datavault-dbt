@@ -53,6 +53,13 @@ frist as (   -- Abgabefrist je Cluster, nur Ausschreibungen haben eine
     group by c.cluster_key
 ),
 
+nur_profil as (   -- Gelegenheit nur ueber andere Suchprofile gefunden: saemtliche Stellen des Clusters
+    select c.cluster_key, min(m.nur_profil) as nur_profil
+    from {{ ref('bv_stelle_cluster') }} c
+    join {{ ref('bv_stelle_merkmale') }} m on m.hk_stelle = c.hk_stelle
+    group by c.cluster_key
+),
+
 rep as (   -- Repraesentant je Cluster mit seinen Merkmalen
     select c.cluster_key, c.anzahl_stellen_im_cluster, c.quellen_im_cluster, fr.frist_am, m.*
     from {{ ref('bv_stelle_cluster') }} c
@@ -168,6 +175,7 @@ basis as (
                        or (coalesce(rf.fremd_text_anzahl, 0) >= 2 and rf.ms_nennungen = 0) then 1 else 0 end as int) as fremdsystem,
            cast(case when rf.rolle_titel = 1 and rf.ms_titel_stack = 0 and rf.rolle_ausnahme = 0 then 1 else 0 end as int) as rolle_fremd,
            case when ng.cluster_key is not null then 1 else 0 end as negativ_titel,
+           np.nur_profil as cluster_nur_profil,
            case when r.quelle = 'freelancer' then 'A1'
                 when r.quelle = 'ted' then 'A3'
                 when r.quelle = 'vergabe' then case r.vergabe_art when 'ausschreibung' then 'A3' when 'zuschlag' then 'C' end
@@ -183,6 +191,7 @@ basis as (
                        or r.vertragsart = 'befristet' or r.tage_online > (select s_lange_offen from par) or r.ist_reposted = 1 then 'B1'
                 else 'B2' end as lead_typ
     from rep r
+    join nur_profil np on np.cluster_key = r.cluster_key
     left join thema_summe ts on ts.cluster_key = r.cluster_key
     left join regel_flag rf on rf.cluster_key = r.cluster_key
     left join daten_signal ds on ds.cluster_key = r.cluster_key

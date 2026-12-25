@@ -31,6 +31,7 @@
     Materialisierung: Tabelle statt View (Business Vault sonst virtuell): die Berechnung (viele Satelliten, Textnormalisierung) wird von
     bv_stelle_thema, bv_stelle_cluster und bv_gelegenheit_score mehrfach gebraucht und waere als View je Abfrage zu teuer.
     Version: 2026-10-26 V1.0 Erste Fassung
+    Version: 2026-12-25 V1.7 nur_profil (Stelle nur ueber Suchprofile 'p-...' gefunden)
     Version: 2026-12-25 V1.6 Quellen hays, stepstone und derstandard, Spalte firma_norm
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
     Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
@@ -42,17 +43,17 @@
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
 
 with sichtung as (
-    select hk_stelle, run_id, query_ids, dss_load_date, 'karriere' as q from {{ ref('sat_stelle_sichtung__karriere') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'theirstack' from {{ ref('sat_stelle_sichtung__theirstack') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'website' from {{ ref('sat_stelle_sichtung__website') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'freelancer' from {{ ref('sat_stelle_sichtung__freelancer') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'adzuna' from {{ ref('sat_stelle_sichtung__adzuna') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'ted' from {{ ref('sat_stelle_sichtung__ted') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'freelancermap' from {{ ref('sat_stelle_sichtung__freelancermap') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'vergabe' from {{ ref('sat_stelle_sichtung__vergabe') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'hays' from {{ ref('sat_stelle_sichtung__hays') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'stepstone' from {{ ref('sat_stelle_sichtung__stepstone') }}
-    union all select hk_stelle, run_id, query_ids, dss_load_date, 'derstandard' from {{ ref('sat_stelle_sichtung__derstandard') }}
+    select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'karriere' as q from {{ ref('sat_stelle_sichtung__karriere') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'theirstack' from {{ ref('sat_stelle_sichtung__theirstack') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'website' from {{ ref('sat_stelle_sichtung__website') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'freelancer' from {{ ref('sat_stelle_sichtung__freelancer') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'adzuna' from {{ ref('sat_stelle_sichtung__adzuna') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'ted' from {{ ref('sat_stelle_sichtung__ted') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'freelancermap' from {{ ref('sat_stelle_sichtung__freelancermap') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'vergabe' from {{ ref('sat_stelle_sichtung__vergabe') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'hays' from {{ ref('sat_stelle_sichtung__hays') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'stepstone' from {{ ref('sat_stelle_sichtung__stepstone') }}
+    union all select hk_stelle, run_id, query_ids, profil_ids, dss_load_date, 'derstandard' from {{ ref('sat_stelle_sichtung__derstandard') }}
 ),
 
 sicht as (
@@ -61,7 +62,10 @@ sicht as (
            cast(max(dss_load_date) as date) as letzte_sichtung,
            max(run_id) as letzter_run_id,
            max(case when query_ids like '%projektarbeit%' then 1 else 0 end) as aus_projektarbeit,
-           max(case when query_ids like '%projekte%' then 1 else 0 end)      as aus_projekte_suche
+           max(case when query_ids like '%projekte%' then 1 else 0 end)      as aus_projekte_suche,
+           -- nur_profil: saemtliche Sichtungen nennen ausschliesslich Suchprofile 'p-...'; leer/NULL zaehlt als Standardprofil.
+           -- Ohne string_split: nach dem Ersetzen aller ',p-' darf kein Komma uebrig sein.
+           min(case when profil_ids like 'p-%' and replace(',' + profil_ids, ',p-', '|') not like '%,%' then 1 else 0 end) as nur_profil
     from sichtung
     group by hk_stelle
 ),
@@ -170,7 +174,7 @@ basis as (
                  case when az.salary_min is not null then concat(cast(cast(az.salary_min as int) as nvarchar(20)), ' - ', cast(cast(az.salary_max as int) as nvarchar(20))) end) as budget_text,
         case when fd.norm_budget_einheit = 'stunde' then fd.norm_budget_min end         as stundensatz_min,
         fd.norm_reaktionen                                                              as reaktionen,
-        s.aus_projektarbeit, s.aus_projekte_suche, coalesce(te.buyer_name, vg.auftraggeber) as buyer_name,
+        s.aus_projektarbeit, s.aus_projekte_suche, coalesce(s.nur_profil, 0) as nur_profil, coalesce(te.buyer_name, vg.auftraggeber) as buyer_name,
         coalesce(try_cast(te.deadline_date as date), case when vg.art = 'ausschreibung' then vg.abgabefrist end) as frist,
         vg.art as vergabe_art,
         hy.ist_vermittler as vermittler_quelle,
@@ -271,7 +275,7 @@ basis2 as (   -- Einsatzort aus dem Text hat Vorrang vor dem Feld "Ort" der Seit
            case when e.name_norm is not null then 'einsatzort_text' else b.ort_quelle end as ort_quelle,
            b.location_area,
            case when e.name_norm is not null then null else b.plz_roh end as plz_roh,
-           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist, b.vergabe_art, b.vermittler_quelle, b.hk_firma
+           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.nur_profil, b.buyer_name, b.frist, b.vergabe_art, b.vermittler_quelle, b.hk_firma
     from basis b
     left join einsatz e on e.hk_stelle = b.hk_stelle
 ),
@@ -388,7 +392,8 @@ select
     fa.mitarbeiter, ab.groessenklasse_code, fa.branche, fa.technologien, fa.konzern_hinweis, fa.fremde_jobdomain,
     r.budget_text, r.stundensatz_min, r.reaktionen,
     r.aus_projektarbeit, r.aus_projekte_suche,
-    r.frist, r.vergabe_art
+    r.frist, r.vergabe_art,
+    r.nur_profil
 from region r
 cross apply (select case when r.quelle = 'website' and r.titel like N'Bildrechte:%Adobe Stock%'
                          then substring(r.titel, charindex(N'Adobe Stock', r.titel) + 11, 2000) else r.titel end as t) tb

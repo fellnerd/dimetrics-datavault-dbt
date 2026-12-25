@@ -2,7 +2,7 @@
     Faengt Filter, die versehentlich alles verwerfen (NULL-Logik); eine leere Liste besteht sonst jeden anderen Test. -#}
 select g.gelegenheit_id
 from {{ ref('lead_gelegenheiten') }} g
-left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id
+left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id{{ lead_engine_standard_profil('gs', 'gelegenheit_status') }}
 left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = g.firma_id
 left join {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k on k.gelegenheit_id = g.gelegenheit_id
 left join {{ ref('lead_ki_offen_v') }} o on o.gelegenheit_id = g.gelegenheit_id

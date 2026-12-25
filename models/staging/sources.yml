@@ -11,6 +11,8 @@ sources:
     database: "{{ target.database }}"
     schema: steuerung
     tables:
+      - name: profil
+        description: Suchprofile je Benutzer (Board-Migration 005). profil 'data-und-bi' ist das Standardprofil (bestehende Pipeline). Fehlt die Tabelle, bleiben die Profil-Modelle leer.
       - name: gelegenheit_status
         description: Status je Gelegenheit (neu, interessant, beworben, kontaktiert, spaeter, kein_fit, erledigt), Wiedervorlage, Notiz
       - name: firma_status
@@ -56,5 +58,30 @@ sources:
           - name: ki_naechster_schritt
             data_tests:
               - accepted_values: {arguments: {values: ['bewerben', 'anschreiben', 'linkedin', 'partner_fragen', 'beobachten', 'nichts']}}
+      - name: lead_engine_profil_bewertung
+        description: Eingang der KI-Bewertung je Suchprofil (nur Einfuegen, es gilt die juengste Zeile je profil und gelegenheit_id); angelegt vom on-run-start-Hook lead_engine_profil_bewertung_tabelle
+        columns:
+          - name: bewertung_id
+            data_tests: [unique, not_null]
+          - name: profil
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments: {to: ref('lead_profile_v'), field: profil}
+                  config: {severity: warn}
+          - name: gelegenheit_id
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments: {to: ref('lead_profil_gelegenheiten_v'), field: gelegenheit_id}
+                  config: {severity: warn}
+          - name: ki_einstufung
+            data_tests:
+              - not_null
+              - accepted_values: {arguments: {values: ['A', 'B', 'C', 'X']}}
+          - name: ki_score
+            data_tests:
+              - not_null
+              - dbt_utils.accepted_range: {arguments: {min_value: 0, max_value: 100}}
       - name: lead_engine_lauf
         description: Laufprotokolle des Collectors (schema lead-engine.run.v1)

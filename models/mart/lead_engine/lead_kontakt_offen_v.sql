@@ -27,7 +27,7 @@ kandidat as (
                            order by ki.ki_einstufung, ki.ki_score desc, g.vorscore desc, g.gelegenheit_id) as rn
     from {{ ref('lead_gelegenheiten') }} g
     join ki on ki.gelegenheit_id = g.gelegenheit_id
-    left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id
+    left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = g.gelegenheit_id{{ lead_engine_standard_profil('gs', 'gelegenheit_status') }}
     left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = g.firma_id
     where ki.ki_einstufung in ('A', 'B')
       and g.lead_typ in ('B1', 'B2')
