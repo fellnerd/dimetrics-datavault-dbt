@@ -2,8 +2,8 @@
     Beispiele liefern. Faengt Filter, die versehentlich alles verwerfen; eine leere Liste besteht sonst jeden anderen Test. -#}
 with soll as (
     select count(*) as anzahl
-    from {{ ref('lead_gelegenheiten') }} g
-    join {{ source('steuerung', 'gelegenheit_status') }} s on s.gelegenheit_id = g.gelegenheit_id{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+    from {{ ref('bv_gelegenheit_score') }} g
+    join {{ source('steuerung', 'gelegenheit_status') }} s on s.gelegenheit_id = g.cluster_key{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
     where s.status in ('interessant', 'beworben', 'kontaktiert')
        or (s.status = 'kein_fit'{% if lead_engine_hat_spalte('gelegenheit_status', 'grund_art') %} and coalesce(s.grund_art, '') not in ('vergeben', 'keine_zeit'){% endif %})
 ),

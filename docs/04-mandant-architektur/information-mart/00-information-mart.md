@@ -45,5 +45,5 @@ Die bestehende Pipeline gehört zum Standardprofil `data-und-bi`. Weitere Profil
 
 - Wahrheit sind nur Entscheidungen von Personen; `vergeben` und `keine_zeit` sagen nichts über die Passung und zählen nicht.
 - `ki_einstufung` ist das letzte Urteil vor der Entscheidung. Deren Zeitpunkt kommt aus der Historie der temporalen Tabelle.
-- Beispiele gibt es nur, solange `lead_gelegenheiten` die Gelegenheit enthält.
+- Titel und Text kommen aus `bv_gelegenheit_score`: Beispiele bleiben auch nach 30 Tagen und nach dem Sperren der Firma erhalten.
 - Jedes Urteil vermerkt `stand` als `massstab_stand` in `landing.lead_engine_ki_bewertung`. Ohne Zeilen gilt der Grundmaßstab.

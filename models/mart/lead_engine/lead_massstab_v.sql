@@ -7,8 +7,8 @@
     Beispiele: steuerung.gelegenheit_status. interessant, beworben, kontaktiert = passt; kein_fit = passt_nicht, ausser mit grund_art
       'vergeben' oder 'keine_zeit' (sagen nichts ueber die Passung). Alles andere zaehlt nicht. Nur Entscheidungen, keine KI-Urteile.
     Auswahl: je Entscheidung hoechstens 10, zuerst Widersprueche, dann juengste; fehlt eine Seite, fuellt die andere bis 20 auf.
-      Kein Zeitfenster: eine Entscheidung zaehlt, solange lead_gelegenheiten die Gelegenheit enthaelt (30 Tage seit Veroeffentlichung
-      bzw. letzter Sichtung, offene Ausschreibungen laenger). Faellt sie dort heraus, verschwindet auch das Beispiel.
+      Kein Zeitfenster: Titel und Text kommen aus bv_gelegenheit_score, nicht aus lead_gelegenheiten. Dort fehlen Leads nach 30 Tagen
+      und Leads gesperrter Firmen; genau diese Entscheidungen sollen aber erhalten bleiben.
     entschieden_am (UTC): Beginn der ununterbrochenen Entscheidung laut Historie (system-versionierte Tabelle, FOR SYSTEM_TIME ALL).
       geaendert_am der aktuellen Zeile aendert sich auch bei einer blossen Notiz und waere dafuer zu spaet; interessant -> beworben
       behaelt den Zeitpunkt. Aus dem Sheet uebernommene Status tragen den Zeitpunkt der Uebernahme.
@@ -20,7 +20,7 @@
     stand (varchar(20), in jeder Zeile gleich): juengste Aenderung (geaendert_am, auch Notiz) ueber alle Eintraege als yyyymmddThhmmss.
       Keine Zeile = Grundmassstab.
     Nie ausgegeben: notiz, Ansprechpersonen, geaendert_von.
-    Quellen: lead_gelegenheiten, landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, steuerung.profil_kurztext (live)
+    Quellen: bv_gelegenheit_score, landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, steuerung.profil_kurztext (live)
     Version: 2026-12-25 V1.0 Erste Fassung
 #}
 {{ config(materialized='view', tags=['report']) }}
@@ -62,7 +62,7 @@ seit as (   -- erste Fassung der laufenden Entscheidung: nach ihr gab es keine m
 ),
 
 beurteilt as (
-    select g.gelegenheit_id, g.titel, g.text, g.lead_typ,
+    select a.gelegenheit_id, g.titel, g.text, g.lead_typ,
            a.entscheidung, a.grund, a.grund_art, a.geaendert_am,
            s.entschieden_am,
            ki.ki_einstufung,
@@ -70,10 +70,10 @@ beurteilt as (
                        or (a.entscheidung = 'passt_nicht' and ki.ki_einstufung in ('A', 'B')) then 1 else 0 end as int) as ist_widerspruch
     from aktuell a
     join seit s on s.gelegenheit_id = a.gelegenheit_id
-    join {{ ref('lead_gelegenheiten') }} g on g.gelegenheit_id = a.gelegenheit_id
+    join {{ ref('bv_gelegenheit_score') }} g on g.cluster_key = a.gelegenheit_id
     outer apply (select top (1) k.ki_einstufung
                  from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k
-                 where k.gelegenheit_id = g.gelegenheit_id and k.bewertet_am <= s.entschieden_am
+                 where k.gelegenheit_id = a.gelegenheit_id and k.bewertet_am <= s.entschieden_am
                  order by k.bewertet_am desc, k.bewertung_id desc) ki
 ),
 
