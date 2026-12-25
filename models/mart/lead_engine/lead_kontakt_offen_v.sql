@@ -9,22 +9,23 @@
       dann Urteil, ki_score, vorscore). rang: angeforderte Firmen zuerst (aeltester Auftrag zuerst), danach A vor B, ki_score, vorscore.
     website: Domain der Firma, wenn der Master 'd:<Domain>' ist oder bei Master 'fn:' eine Domain bekannt ist (lead_firmen.domain).
     bekannte_kontakte: vorhandene Ansprechpersonen der Firma (Standardprofil), "Name (Profil-Adresse) | ...", auf 4.000 Zeichen gekuerzt.
-    Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 006): keine Auftraege, grund 'neu', auftrag_id, auftrag_hinweis und
+    Ohne Spalte steuerung.ki_auftrag.erstellt_am (vor Board-Migration 009): keine Auftraege, grund 'neu', auftrag_id, auftrag_hinweis und
       bekannte_kontakte leer; nach der Migration ist ein dbt-Lauf noetig.
     Schluessel: firma_id (varchar, erste Spalte).
     Quellen: lead_gelegenheiten, lead_firmen, landing.lead_engine_ki_bewertung, steuerung.* (live)
     Version: 2026-12-25 V1.1 Einzelpruefung aus dem Board: Auftraege, grund, bekannte_kontakte, website auch bei Master 'fn:'
     Version: 2026-12-25 V1.0 Erste Fassung
+    Version: 2026-12-25 V1.2 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
-{#- Board-Migration 006: Auftraege mit erstellt_am -#}
+{#- Board-Migration 009: Auftraege mit erstellt_am -#}
 {%- set mit_auftraegen = lead_engine_hat_spalte('ki_auftrag', 'erstellt_am') %}
 
 with ki as (   -- juengstes Urteil je Gelegenheit, live
     select x.gelegenheit_id, x.ki_einstufung, x.ki_score, x.ki_anlass, x.ki_begruendung
     from (select k.*, row_number() over (partition by k.gelegenheit_id order by k.bewertet_am desc, k.bewertung_id desc) as rn
-          from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k) x
+          from {{ lead_engine_ki_urteile() }} k) x
     where x.rn = 1
 ),
 

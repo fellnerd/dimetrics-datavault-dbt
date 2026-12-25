@@ -14,6 +14,7 @@
     Quellen: lead_firmen, lead_gelegenheiten, landing.lead_engine_ki_bewertung
     Version: 2026-11-02 V1.0 Erste Fassung
     Version: 2026-11-04 V1.1 Duenne View auf der Tabelle lead_firmen (MCP-Laufzeit)
+    Version: 2026-12-25 V1.2 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -21,7 +22,7 @@ with ki_firma as (   -- KI-Urteile der Gelegenheiten der Firma (juengstes Urteil
     select g.firma_id, min(k.ki_einstufung) as ki_einstufung_beste, sum(case when k.ki_einstufung = 'A' then 1 else 0 end) as ki_anzahl_a
     from (select x.gelegenheit_id, x.ki_einstufung
           from (select k0.*, row_number() over (partition by k0.gelegenheit_id order by k0.bewertet_am desc, k0.bewertung_id desc) as rn
-                from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k0) x
+                from {{ lead_engine_ki_urteile() }} k0) x
           where x.rn = 1) k
     join {{ ref('lead_gelegenheiten') }} g on g.gelegenheit_id = k.gelegenheit_id
     where g.firma_id is not null

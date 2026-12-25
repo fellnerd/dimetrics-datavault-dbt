@@ -18,7 +18,8 @@ select m.massstab_id, 'keine zaehlende Entscheidung'
 from m
 where m.art = 'beispiel'
   and not exists (select 1 from {{ source('steuerung', 'gelegenheit_status') }} s
-                  where concat('b-', s.gelegenheit_id) = m.massstab_id{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+                  left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
+                  where concat('b-', coalesce(kz.gelegenheit_id, s.gelegenheit_id)) = m.massstab_id{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
                     and (   (m.entscheidung = 'passt' and s.status in ('interessant', 'beworben', 'kontaktiert'))
                          or (m.entscheidung = 'passt_nicht' and s.status = 'kein_fit'{% if lead_engine_hat_spalte('gelegenheit_status', 'grund_art') %}
                              and coalesce(s.grund_art, '') not in ('vergeben', 'keine_zeit'){% endif %})))

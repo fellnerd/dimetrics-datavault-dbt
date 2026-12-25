@@ -14,13 +14,14 @@
       behaelt den Zeitpunkt. Aus dem Sheet uebernommene Status tragen den Zeitpunkt der Uebernahme.
     ki_einstufung: juengstes Urteil mit bewertet_am <= entschieden_am (beide UTC: geaendert_am als Periodenbeginn von SQL Server,
       bewertet_am per sysutcdatetime() bzw. vom MCP-Aufrufer in UTC). Ohne frueheres Urteil NULL und kein Widerspruch.
+    gelegenheit_id: Urteile und Entscheidungen alter IDs zaehlen zur heutigen (lead_gelegenheit_kennung, Macro lead_engine_ki_urteile).
     ist_widerspruch: passt und KI X, oder passt_nicht und KI A oder B.
     grund (nur passt_nicht): Text zu grund_art; ohne grund_art und bei 'anderes' der Freitext. grund_art gibt es ab Board-Migration 011.
     kurztext: nur mit Tabelle steuerung.profil_kurztext (Board-Migration 012). Nach jeder der Migrationen ist ein dbt-Lauf noetig.
     stand (varchar(20), in jeder Zeile gleich): juengste Aenderung (geaendert_am, auch Notiz) ueber alle Eintraege als yyyymmddThhmmss.
       Keine Zeile = Grundmassstab.
     Nie ausgegeben: notiz, Ansprechpersonen, geaendert_von.
-    Quellen: bv_gelegenheit_score, landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, steuerung.profil_kurztext (live)
+    Quellen: bv_gelegenheit_score, lead_gelegenheit_kennung, landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, steuerung.profil_kurztext (live)
     Version: 2026-12-25 V1.0 Erste Fassung
 #}
 {{ config(materialized='view', tags=['report']) }}
@@ -35,19 +36,24 @@ case when s.status in ('interessant', 'beworben', 'kontaktiert') then 'passt'
                 else 'keine' end
 {%- endset %}
 
-with aktuell as (
-    select s.gelegenheit_id,
+with aktuell as (   -- je Gelegenheit die juengste Zeile, falls alte und heutige ID einen Status haben
+    select x.gelegenheit_id, x.entscheidung, x.grund, x.grund_art, x.geaendert_am
+    from (select coalesce(kz.gelegenheit_id, s.gelegenheit_id) as gelegenheit_id,
            {{ seite }} as entscheidung,
-           s.grund, {% if mit_grund_art %}s.grund_art{% else %}cast(null as varchar(30)) as grund_art{% endif %}, s.geaendert_am
-    from {{ source('steuerung', 'gelegenheit_status') }} s
-    where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+           s.grund, {% if mit_grund_art %}s.grund_art{% else %}cast(null as varchar(30)) as grund_art{% endif %}, s.geaendert_am,
+           row_number() over (partition by coalesce(kz.gelegenheit_id, s.gelegenheit_id) order by s.geaendert_am desc, s.gelegenheit_id) as rn
+          from {{ source('steuerung', 'gelegenheit_status') }} s
+          left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
+          where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}) x
+    where x.rn = 1
 ),
 
 verlauf as (   -- alle Fassungen der Status-Zeilen (Historie und aktuell)
-    select s.gelegenheit_id,
+    select coalesce(kz.gelegenheit_id, s.gelegenheit_id) as gelegenheit_id,
            {{ seite }} as entscheidung,
            s.geaendert_am
     from {{ source('steuerung', 'gelegenheit_status') }} for system_time all as s
+    left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
     where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
 ),
 
@@ -72,7 +78,7 @@ beurteilt as (
     join seit s on s.gelegenheit_id = a.gelegenheit_id
     join {{ ref('bv_gelegenheit_score') }} g on g.cluster_key = a.gelegenheit_id
     outer apply (select top (1) k.ki_einstufung
-                 from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k
+                 from {{ lead_engine_ki_urteile() }} k
                  where k.gelegenheit_id = a.gelegenheit_id and k.bewertet_am <= s.entschieden_am
                  order by k.bewertet_am desc, k.bewertung_id desc) ki
 ),

@@ -1,11 +1,22 @@
 {#- Gegenprobe zu lead_massstab_grenzen: Die View muss min(20, Zahl der zaehlenden Entscheidungen zu vorhandenen Gelegenheiten)
-    Beispiele liefern. Faengt Filter, die versehentlich alles verwerfen; eine leere Liste besteht sonst jeden anderen Test. -#}
-with soll as (
+    Beispiele liefern. Faengt Filter, die versehentlich alles verwerfen; eine leere Liste besteht sonst jeden anderen Test.
+    Haben alte und heutige gelegenheit_id einen Status, gilt der juengste. -#}
+with status_heute as (
+    select coalesce(kz.gelegenheit_id, s.gelegenheit_id) as gelegenheit_id,
+           case when s.status in ('interessant', 'beworben', 'kontaktiert')
+                  or (s.status = 'kein_fit'{% if lead_engine_hat_spalte('gelegenheit_status', 'grund_art') %} and coalesce(s.grund_art, '') not in ('vergeben', 'keine_zeit'){% endif %})
+                then 1 else 0 end as zaehlt,
+           row_number() over (partition by coalesce(kz.gelegenheit_id, s.gelegenheit_id) order by s.geaendert_am desc, s.gelegenheit_id) as rn
+    from {{ source('steuerung', 'gelegenheit_status') }} s
+    left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
+    where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+),
+
+soll as (
     select count(*) as anzahl
-    from {{ ref('bv_gelegenheit_score') }} g
-    join {{ source('steuerung', 'gelegenheit_status') }} s on s.gelegenheit_id = g.cluster_key{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
-    where s.status in ('interessant', 'beworben', 'kontaktiert')
-       or (s.status = 'kein_fit'{% if lead_engine_hat_spalte('gelegenheit_status', 'grund_art') %} and coalesce(s.grund_art, '') not in ('vergeben', 'keine_zeit'){% endif %})
+    from status_heute s
+    join {{ ref('bv_gelegenheit_score') }} g on g.cluster_key = s.gelegenheit_id
+    where s.rn = 1 and s.zaehlt = 1
 ),
 
 ist as (
