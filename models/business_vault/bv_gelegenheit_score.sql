@@ -2,16 +2,22 @@
     Business Vault (virtuell): bv_gelegenheit_score
     Grain: 1 Zeile je Cluster (bv_stelle_cluster, Repraesentant) = eine Gelegenheit. Alle Bausteine einzeln, Punkte aus ref_lead_engine__gewicht
            (Seed-Startwerte, ueberschrieben durch die Gewichte aus der Landing-Quelle suchprofil).
-    Lead-Typen: A1 freelancer.at | A3 TED-Ausschreibung | A2 Vermittler mit Vertragsart freiberuflich/projekt/befristet, karriere Projektarbeit, TheirStack __projekte |
-                C Partner (IT-Dienstleister/Beratung mit Themen-Treffer) | B1 Firmenstelle im Thema mit Interim/Karenz/Elternzeit/befristet,
+    Lead-Typen: A1 freelancer.at | A3 Ausschreibung (TED, Vergabedaten) | A2 freelancermap, Vermittler mit Vertragsart freiberuflich/projekt/befristet, karriere Projektarbeit, TheirStack __projekte |
+                C Partner (IT-Dienstleister/Beratung mit Themen-Treffer, Auftragnehmer eines oeffentlichen Zuschlags) | B1 Firmenstelle im Thema mit Interim/Karenz/Elternzeit/befristet,
                 > 45 Tage online oder neu ausgeschrieben | B2 sonst.
     ist_konzern: Mitarbeiter > Schwelle, Konzernhinweis oder fremde Jobdomain aus dem Impressum.
-    Ausgeschlossen (bleibt mit Kennzeichen in der Tabelle): Festanstellung ueber Vermittler. Lead-Status und Sperrliste folgen mit Phase B.
+    Ausgeschlossen (bleibt mit Kennzeichen in der Tabelle): Festanstellung ueber Vermittler, Sperrliste, Lead-Status, abgelaufene Ausschreibungen (Abgabefrist
+                vor heute), Vorinformationen, Zuschlaege ohne Firma als Auftragnehmer oder mit Veroeffentlichung vor mehr als 30 Tagen.
+    Frische bei A3 mit bekannter Abgabefrist: Bei einer Ausschreibung zaehlt, ob ein Angebot noch zu schaffen ist, nicht das Alter der Bekanntmachung (Angebotsfristen laufen
+                oft 30 Tage und laenger). Noch mindestens 7 Tage offen: Stufe nach Veroeffentlichung, mindestens 'bis_14_tage'. Weniger als 7 Tage (0-6): nur noch
+                'bis_30_tage', weil ein Angebot (Eignungsnachweise, Konzept, Preis) in der Zeit kaum fertig wird. Ohne Frist und fuer alle anderen Lead-Typen:
+                nur das Alter der Veroeffentlichung, wie bisher.
     Typ- und Region-Punkte gibt es nur, wenn ein Kernthema (Datenplattform, BI und Reporting, KI, Controlling) im Titel trifft; ein
     Negativbegriff im Titel nimmt sie ebenfalls (zusaetzlich zum Abzug).
     Passung Firmengroesse: 20-500 Mitarbeiter oder Groessenklasse klein/mittel (Jahresabschluss, Firmenbuch); Konzern/gross bleibt neutral (nur der Konzern-Abzug).
     Hybrid-Bonus: wenn hybrid und die Region unter 10 Punkten liegt (Gewichte-Blatt).
     Bausteine: p_thema (0-35), p_typ, p_region (0-20; bei Ersatz-Ort (ort_quelle impressum, firmenbuch_sitz) halbiert), p_frische (0-15), p_passung (0-5), p_bonus (bis +15), p_abzug (Konzern, Negativbegriff, Personalvermittlung, Einsteiger-Titel, Fremdsystem); vorscore = Summe, bei KI ohne Datenbezug gedeckelt (parameter ki_ohne_daten_max).
+    Version: 2026-12-25 V1.3 Frische bei A3 an die Abgabefrist gekoppelt, abgelaufene Ausschreibungen, Vorinformationen und alte Zuschlaege ausgeschlossen
     Version: 2026-11-06 V1.2 Vorscore bei 100 gekappt
     Version: 2026-11-04 V1.1 Abzuege Personalvermittlung/Einsteiger/Fremdsystem, Deckel fuer KI ohne Datenbezug (Befund KI-Lauf ki-20261104T0532)
     Materialisierung: Tabelle (statt View): lead_gelegenheiten_v und lead_firmen_v lesen sie mehrfach, als View waere jede Abfrage zu teuer.
@@ -66,7 +72,12 @@ punkte as (
                           / case when b.ort_quelle in ('impressum', 'firmenbuch_sitz') then 2 else 1 end   -- Ersatz-Ort (Impressum, Firmenbuch-Sitz): halbe Regionspunkte
                 end as int) as p_region,
            cast(coalesce((select g.punkte from {{ ref('ref_lead_engine__gewicht') }} g where g.bereich = 'frische' and g.schluessel =
-                    case when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
+                    case when b.lead_typ = 'A3' and b.frist_am is not null then   -- Abgabefrist zaehlt mit (siehe Kopf)
+                              case when datediff(day, cast(getdate() as date), b.frist_am) < 7 then 'bis_30_tage'
+                                   when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
+                                   when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 7 then 'bis_7_tage'
+                                   else 'bis_14_tage' end
+                         when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 3 then 'bis_3_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 7 then 'bis_7_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 14 then 'bis_14_tage'
                          when datediff(day, b.veroeffentlicht_am, cast(getdate() as date)) <= 30 then 'bis_30_tage' else 'aelter' end), 0) as int) as p_frische,
@@ -92,7 +103,12 @@ markiert as (
            ls.status                                                   as status_roh,
            ls.datum                                                    as status_am,
            sp.sperr_grund,
-           case when p.lead_typ is null then 'Festanstellung ueber Vermittler'
+           case when p.vergabe_art = 'vorinformation' then 'Vorinformation, noch keine Ausschreibung'
+                when p.vergabe_art = 'zuschlag' and p.master_firma_bk is null then 'Zuschlag ohne Firma als Auftragnehmer'
+                when p.vergabe_art = 'zuschlag' and p.veroeffentlicht_am < dateadd(day, -30, cast(getdate() as date)) then 'Zuschlag aelter als 30 Tage'
+                when p.quelle = 'vergabe' and p.lead_typ is null then 'Vergabedaten: unbekannte Art'
+                when p.lead_typ = 'A3' and p.frist_am < cast(getdate() as date) then 'Ausschreibung abgelaufen'
+                when p.lead_typ is null then 'Festanstellung ueber Vermittler'
                 when sp.master_firma_bk is not null then 'Sperrliste: ' + coalesce(sp.sperr_grund, 'gesperrt')
                 when ls.status in ('beworben', 'kontaktiert', 'kein fit', 'erledigt') then 'Lead-Status: ' + ls.status
            end                                                         as ausschluss_grund_neu
@@ -123,6 +139,7 @@ select
         case when ist_remote = 1 then 'remote' else coalesce(nullif(region_gruppe, 'unbekannt'), 'Region unbekannt') end,
         case when veroeffentlicht_am is not null then
              case when datediff(day, veroeffentlicht_am, cast(getdate() as date)) <= 0 then 'heute' else 'vor ' + cast(datediff(day, veroeffentlicht_am, cast(getdate() as date)) as varchar(10)) + ' Tagen' end end,
+        case when lead_typ = 'A3' and frist_am is not null then 'Abgabefrist ' + convert(varchar(10), frist_am, 104) end,
         case when reaktionen is not null then cast(reaktionen as varchar(10)) + ' Reaktionen' end,
         case when ist_konzern = 1 then 'Konzern' end,
         case when negativ_titel = 1 then 'Negativbegriff im Titel' end,
@@ -132,5 +149,5 @@ select
         case when ki_ohne_daten = 1 then 'KI ohne Datenbezug (Vorscore gedeckelt)' end) as begruendung_kurz,
     titel, text, text_quelle, url, veroeffentlicht_am, datum_geschaetzt, erste_sichtung, letzte_sichtung, tage_online,
     vertragsart, ist_remote, ist_hybrid, ort, ort_quelle, bundesland, land, region_gruppe, plz,
-    master_firma_bk, firma_name, ist_vermittler, mitarbeiter, branche, technologien, budget_text, stundensatz_min, reaktionen, ist_online
+    master_firma_bk, firma_name, ist_vermittler, mitarbeiter, branche, technologien, budget_text, stundensatz_min, reaktionen, ist_online, frist_am
 from markiert

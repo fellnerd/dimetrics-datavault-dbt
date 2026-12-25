@@ -1,13 +1,17 @@
 {#
     Link: link_stelle_firma
-    Source: stg_lead_engine__{karriere,theirstack,website,adzuna}_stelle
+    Source: stg_lead_engine__{karriere,theirstack,website,adzuna,freelancermap,vergabe}_stelle
     Foreign Keys: hk_stelle, hk_firma
     Version: 2026-10-25 V1.0 Initialversion
+    Version: 2026-12-25 Quellen freelancermap und vergabe; pre_hook verbreitert die Textspalten (der Code 'freelancermap' ist laenger als die bestehende Spalte)
 #}
 
 {{ config(
     materialized='incremental',
     as_columnstore=false,
+    pre_hook=[
+        "{{ lead_engine_spalte_verbreitern('dss_record_source', 50) }}"
+    ],
     post_hook=["{{ create_hash_index('hk_link_stelle_firma') }}"]
 ) }}
 
@@ -17,6 +21,8 @@ source_model:
   - "stg_lead_engine__theirstack_stelle"
   - "stg_lead_engine__website_stelle"
   - "stg_lead_engine__adzuna_stelle"
+  - "stg_lead_engine__freelancermap_stelle"
+  - "stg_lead_engine__vergabe_stelle"
 src_pk: "hk_link_stelle_firma"
 src_fk:
   - "hk_stelle"

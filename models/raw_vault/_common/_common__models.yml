@@ -179,3 +179,27 @@ models:
         data_tests: [not_null]
       - name: hashdiff
         data_tests: [not_null]
+
+  - name: sat_stelle__freelancermap
+    description: "freelancermap-Projekt: Titel, Beschreibung, Orte, Branche, Veröffentlichung/Änderung/Ablauf, Ort, Land, Remote-Anteil, Vertragsart, Laufzeit, Start, Budget, URL."
+    columns: *sat_stelle_columns
+
+  - name: sat_firma__freelancermap
+    description: "Name des Projektanbieters auf freelancermap (meist Vermittler; BK ist der normierte Name)."
+    columns: *sat_firma_columns
+
+  - name: sat_stelle_sichtung__freelancermap
+    description: "Sichtungs-Satellit, Quelle freelancermap (je Begriff nur die neuesten Projekte; Fehlen heißt nicht offline)."
+    columns: *sat_stelle_columns
+
+  - name: sat_stelle__vergabe
+    description: "Vergabe-Bekanntmachung: Art (ausschreibung, zuschlag, vorinformation), Titel, Beschreibung, Auftraggeber, CPV, Frist, Wert, Laufzeit, Auftragnehmer (nur Firmen), TED-Nummer, URLs."
+    columns: *sat_stelle_columns
+
+  - name: sat_firma__vergabe
+    description: "Auftragnehmer öffentlicher Zuschläge: Name, Firmenbuchnummer (normiert), Ort. Keine natürlichen Personen."
+    columns: *sat_firma_columns
+
+  - name: sat_stelle_sichtung__vergabe
+    description: "Sichtungs-Satellit, Quelle Vergabedaten (liefert nur Neues; Fehlen heißt nicht offline)."
+    columns: *sat_stelle_columns

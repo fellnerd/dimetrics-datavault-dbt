@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: bv_firma_same_as
-    description: "Master je Firma über alle Quellen: Regel Domain, dann normalisierter Name (FN folgt mit Phase B). Ausgabe master_firma_bk, abgleich_regel."
+    description: "Master je Firma über alle Quellen: Regel FN (Impressum, Firmenbuch, Vergabedaten), dann Domain, dann normalisierter Name. Ausgabe master_firma_bk, abgleich_regel."
     columns:
       - name: hk_firma
         data_tests: [not_null, unique]
@@ -14,7 +14,7 @@ models:
       - name: hk_stelle
         data_tests: [not_null, unique]
   - name: bv_stelle_merkmale
-    description: "Eine Zeile je Stelle, aktueller Stand: Text, Veröffentlichung, Vertragsart, Region, Firma/Master, Budget, Reaktionen."
+    description: "Eine Zeile je Stelle, aktueller Stand: Text, Veröffentlichung, Vertragsart, Region, Firma/Master, Budget, Reaktionen; bei Ausschreibungen frist_roh (Abgabefrist) und Titel ohne CPV-Vorsatz von TED, bei Vergabedaten vergabe_art."
     columns:
       - name: hk_stelle
         data_tests: [not_null, unique]
@@ -24,14 +24,14 @@ models:
       - name: hk_stelle
         data_tests: [not_null]
   - name: bv_stelle_cluster
-    description: "Dieselbe Stelle über mehrere Quellen: Cluster aus Master-Firma + normalisiertem Titel, Repräsentant mit dem besten Text."
+    description: "Dieselbe Stelle über mehrere Quellen: Cluster aus Master-Firma + normalisiertem Titel, Repräsentant mit dem besten Text. Ausschreibungen mit TED-Nummer liegen im Cluster der TED-Zeile, freelancermap-Projekte mit gleichem spezifischem Titel im Cluster des freelancer.at-Auftrags."
     columns:
       - name: hk_stelle
         data_tests: [not_null, unique]
       - name: cluster_key
         data_tests: [not_null]
   - name: bv_gelegenheit_score
-    description: "Eine Zeile je Cluster: Lead-Typ, alle Bausteine einzeln, Vorscore, Begründung. Ausgeschlossene bleiben mit Kennzeichen. Abzüge für Personalvermittlung (B1/B2/C), Einsteiger-Titel und Fremdsysteme; KI ohne Datenbezug (kein Treffer in Datenplattform, BI und Reporting oder Microsoft-Stack) ist auf ki_ohne_daten_max gedeckelt."
+    description: "Eine Zeile je Cluster: Lead-Typ, alle Bausteine einzeln, Vorscore, Begründung. Ausgeschlossene bleiben mit Kennzeichen. Abzüge für Personalvermittlung (B1/B2/C), Einsteiger-Titel und Fremdsysteme; KI ohne Datenbezug (kein Treffer in Datenplattform, BI und Reporting oder Microsoft-Stack) ist auf ki_ohne_daten_max gedeckelt. Bei Ausschreibungen (A3) zählt die Abgabefrist zur Frische; abgelaufene, Vorinformationen und Zuschläge ohne Firma oder älter als 30 Tage sind ausgeschlossen."
     columns:
       - name: cluster_key
         data_tests: [not_null, unique]
@@ -53,7 +53,7 @@ models:
         data_tests: [not_null, unique]
 
   - name: bv_gelegenheit_basis
-    description: "Hilfstabelle für bv_gelegenheit_score: je Cluster Merkmale, Themen-Summe, Negativ-Treffer und Lead-Typ (einmal berechnet). Regel-Merkmale aus dem Seed lead_engine_regel: ist_personalvermittlung, einsteiger_titel, fremdsystem, daten_signal, ki_ohne_daten; Controlling zählt nur mit Daten-/Reporting-Signal als Kernthema im Titel."
+    description: "Hilfstabelle für bv_gelegenheit_score: je Cluster Merkmale, Themen-Summe, Negativ-Treffer, Lead-Typ und Abgabefrist frist_am (einmal berechnet). Regel-Merkmale aus dem Seed lead_engine_regel: ist_personalvermittlung, einsteiger_titel, fremdsystem, daten_signal, ki_ohne_daten; Controlling zählt nur mit Daten-/Reporting-Signal als Kernthema im Titel."
     columns:
       - name: cluster_key
         data_tests: [not_null, unique]

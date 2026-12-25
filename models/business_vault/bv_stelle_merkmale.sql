@@ -4,9 +4,16 @@
     Prioritaeten: text: karriere-Detailseite > TheirStack description > freelancer.at > Adzuna > karriere summary;
                   veroeffentlicht_am: karriere (fruehestes je gemeldetes Datum aus Liste und Detailseite, hoechstens die erste Sichtung) > TheirStack date_posted > freelancer norm > freelancer.at > Adzuna created,
                   Fallback erste Sichtung (datum_geschaetzt = 1).
-    ist_online: Stelle im juengsten Lauf ihrer Quelle noch gesehen; NULL fuer Adzuna (jede Anzeige nur einmal, Delta).
+    ist_online: Stelle im juengsten Lauf ihrer Quelle noch gesehen; NULL fuer Adzuna, freelancermap und vergabe (liefern nur Neues, Fehlen heisst nicht offline).
     Region: Ort -> Bundesland ueber ref_lead_engine__ort_name (PLZ folgt, sobald vorhanden); region_gruppe passt zu den
             Schluesseln im Bereich 'region' der Gewichte (Kärnten, Steiermark, ..., Osttirol, Tirol (= Nordtirol), DACH, unbekannt).
+    Land: liegt die Stelle laut Quelle in DE, CH oder LI, wird der Ortsname nicht mit oesterreichischen Orten abgeglichen (gleichnamige Orte); region_gruppe 'DACH'.
+    freelancermap: Vertragsart 'freiberuflich' (Arbeitnehmerueberlassung 'befristet'); remote ab 100 % Remote-Anteil, hybrid bei 1-99 %; Eckdaten (Start, Laufzeit, Remote-Anteil)
+         stehen vor dem Text. Kein Ersatz-Ort ueber die Firma: sie ist meist der Vermittler, ihr Sitz sagt nichts ueber den Einsatzort.
+    vergabe: vergabe_art 'ausschreibung' wie TED (Auftraggeber als firma_name, Vertragsart 'projekt'); 'zuschlag': Firma = Auftragnehmer (Link), Titel mit Vorsatz
+         "Zuschlag: ", der Text nennt Auftragnehmer, Auftraggeber, Wert und Laufzeit vor der Beschreibung; 'vorinformation' ohne weitere Ableitung.
+    Titel von Ausschreibungen (TED, vergabe) ohne den Vorsatz "<Laender> – <CPV-Bezeichnung> – " (Macro lead_engine_ausschreibung_titel); der Satellit behaelt das Original.
+    frist_roh: Abgabefrist der Ausschreibung (TED, vergabe), sonst NULL.
     TED: Auftraggeber (buyer_name) als firma_name, kein Firmen-Link; Vertragsart 'projekt'.
     Ort: hat eine Stelle weder Ort noch PLZ noch Region (und ist nicht remote), dient der Sitz der Firma laut Firmenbuch-Auszug (PLZ, Ort)
          als Ersatz. Kette: Ort der Stelle -> PLZ/Ort aus dem Impressum der Firma (ort_quelle 'impressum') -> Sitz laut Firmenbuch
@@ -21,6 +28,7 @@
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
     Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
+    Version: 2026-12-25 V1.4 Quellen freelancermap und vergabe, Land beim Ortsabgleich, TED-Titel ohne CPV-Vorsatz, frist_roh
     Version: 2026-11-03 V1.1 Ortskette (Impressum-PLZ), Ortsnamen-Normalisierung und Alias-Seed (lead_engine_ort_alias)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
@@ -32,6 +40,8 @@ with sichtung as (
     union all select hk_stelle, run_id, query_ids, dss_load_date, 'freelancer' from {{ ref('sat_stelle_sichtung__freelancer') }}
     union all select hk_stelle, run_id, query_ids, dss_load_date, 'adzuna' from {{ ref('sat_stelle_sichtung__adzuna') }}
     union all select hk_stelle, run_id, query_ids, dss_load_date, 'ted' from {{ ref('sat_stelle_sichtung__ted') }}
+    union all select hk_stelle, run_id, query_ids, dss_load_date, 'freelancermap' from {{ ref('sat_stelle_sichtung__freelancermap') }}
+    union all select hk_stelle, run_id, query_ids, dss_load_date, 'vergabe' from {{ ref('sat_stelle_sichtung__vergabe') }}
 ),
 
 sicht as (
@@ -91,42 +101,54 @@ fb_sitz as (   -- Ersatz-Ort je Firma (Master-Ebene): erst PLZ/Ort aus dem Impre
 basis as (
     select
         h.hk_stelle, h.collision_code as quelle, h.stelle_bk,
-        coalesce(k.title, t.title, w.title, fl.title, az.title, te.titel)               as titel,
-        coalesce(k.link, t.url, w.url, fl.url, az.url, te.url)                        as url,
+        coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel,
+                 {{ lead_engine_ausschreibung_titel('te.titel') }},
+                 case when vg.art = 'zuschlag' then concat('Zuschlag: ', coalesce(vg.titel, 'ohne Titel'))
+                      else {{ lead_engine_ausschreibung_titel('vg.titel') }} end)               as titel,
+        coalesce(k.link, t.url, w.url, fl.url, az.url, te.url, fm.url, vg.url, vg.unterlagen_url)                        as url,
         case when kd.beschreibung is not null and kd.beschreibung <> '' then kd.beschreibung
              when td.description is not null and td.description <> ''  then td.description
              when te.description is not null and te.description <> ''   then te.description
              when fl.beschreibung is not null and fl.beschreibung <> '' then fl.beschreibung
              when az.description is not null and az.description <> ''   then az.description
+             when fm.hk_stelle is not null then fm_text.text
+             when vg.hk_stelle is not null then vg_text.text
              else kt.summary end                                                        as text,
         case when kd.beschreibung is not null and kd.beschreibung <> '' then 'karriere_detail'
              when td.description is not null and td.description <> ''  then 'theirstack'
              when te.description is not null and te.description <> ''   then 'ted'
              when fl.beschreibung is not null and fl.beschreibung <> '' then 'freelancer'
              when az.description is not null and az.description <> ''   then 'adzuna'
+             when fm.hk_stelle is not null                              then 'freelancermap'
+             when vg.hk_stelle is not null                              then 'vergabe'
              when kt.summary is not null and kt.summary <> ''           then 'karriere_summary' end as text_quelle,
-        coalesce(kdt.veroeffentlicht_am, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date) as veroeffentlicht_roh,
+        coalesce(kdt.veroeffentlicht_am, t.date_posted, fd.norm_veroeffentlicht_am, fl.veroeffentlicht_am, az.created_am, te.publication_date, fm.veroeffentlicht_am, vg.veroeffentlicht_am) as veroeffentlicht_roh,
         s.erste_sichtung, s.letzte_sichtung,
         td.reposted                                                                     as ist_reposted,
-        case when h.collision_code = 'adzuna' then null
+        case when h.collision_code in ('adzuna', 'freelancermap', 'vergabe') then null
              when s.letzter_run_id = lq.run_id then 1 else 0 end                        as ist_online,
         lower(concat_ws(' ', k.employment_types, kd.employment_type, td.employment_statuses, az.contract_type, az.contract_time,
                         case when h.collision_code = 'freelancer' then 'freiberuflich' end,
-                        case when h.collision_code = 'ted' then 'projekt' end)) as vertrag_roh,
+                        case when h.collision_code = 'ted' or vg.art in ('ausschreibung', 'vorinformation') then 'projekt' end,
+                        case when h.collision_code = 'freelancermap' then case when fm.vertragsart = 'employee_leasing' then 'befristet' else 'freiberuflich' end end)) as vertrag_roh,
         coalesce(t.is_remote, fd.norm_ist_remote,
-                 case when lower(fl.location) like '%ferne%' or lower(coalesce(k.title, t.title, w.title, fl.title, az.title)) like '%remote%' then 1 end) as ist_remote_roh,
+                 case when fm.remote_prozent is not null then case when fm.remote_prozent >= 100 then 1 else 0 end else fm.ist_remote end,
+                 case when lower(fl.location) like '%ferne%' or lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel)) like '%remote%' then 1 end) as ist_remote_roh,
         coalesce(t.is_hybrid, k.is_home_office,
-                 case when lower(coalesce(k.title, t.title, w.title, fl.title, az.title)) like '%hybrid%' then 1 end) as ist_hybrid_roh,
+                 case when fm.remote_prozent is not null then case when fm.remote_prozent between 1 and 99 then 1 else 0 end end,
+                 case when lower(coalesce(k.title, t.title, w.title, fl.title, az.title, fm.titel)) like '%hybrid%' then 1 end) as ist_hybrid_roh,
         coalesce(oc.ort_stelle, case when oc.ohne_ort = 1 then fs.ort end)                                    as ort_roh,
         case when oc.ort_stelle is null and oc.ohne_ort = 1 and fs.plz is not null then fs.quelle else 'stelle' end as ort_quelle,
         concat_ws(' ', az.location_area, kd.region)                                     as location_area,
         coalesce(kd.plz, case when oc.ohne_ort = 1 then fs.plz end)                     as plz_roh,
-        coalesce(fd.norm_land, td.country_code, kd.land, case when te.place like '%AUT%' then 'AT' end) as land_roh,
-        coalesce(k.salary, fl.budget,
+        coalesce(fd.norm_land, td.country_code, kd.land, case when te.place like '%AUT%' then 'AT' end, fm.land, case when vg.art <> 'zuschlag' then 'AT' end) as land_roh,
+        coalesce(k.salary, fl.budget, fm.budget,
+                 case when vg.art = 'ausschreibung' and vg.wert > 0 then concat(format(vg.wert, 'N0', 'de-DE'), ' ', coalesce(vg.waehrung, 'EUR')) end,
                  case when az.salary_min is not null then concat(cast(cast(az.salary_min as int) as nvarchar(20)), ' - ', cast(cast(az.salary_max as int) as nvarchar(20))) end) as budget_text,
         case when fd.norm_budget_einheit = 'stunde' then fd.norm_budget_min end         as stundensatz_min,
         fd.norm_reaktionen                                                              as reaktionen,
-        s.aus_projektarbeit, s.aus_projekte_suche, te.buyer_name,
+        s.aus_projektarbeit, s.aus_projekte_suche, coalesce(te.buyer_name, vg.auftraggeber) as buyer_name,
+        coalesce(te.deadline_date, case when vg.art = 'ausschreibung' then vg.abgabefrist end) as frist_roh, vg.art as vergabe_art,
         la.hk_firma
     from {{ ref('hub_stelle') }} h
     left join sicht s on s.hk_stelle = h.hk_stelle
@@ -142,16 +164,43 @@ basis as (
     left join {{ ref('sat_stelle__freelancer_detail') }} fd on fd.hk_stelle = h.hk_stelle and fd.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__adzuna') }} az           on az.hk_stelle = h.hk_stelle and az.dss_is_current = 'Y'
     left join {{ ref('sat_stelle__ted') }} te              on te.hk_stelle = h.hk_stelle and te.dss_is_current = 'Y'
+    left join {{ ref('sat_stelle__freelancermap') }} fm    on fm.hk_stelle = h.hk_stelle and fm.dss_is_current = 'Y'
+    left join {{ ref('sat_stelle__vergabe') }} vg          on vg.hk_stelle = h.hk_stelle and vg.dss_is_current = 'Y'
     left join link_aktuell la on la.hk_stelle = h.hk_stelle
     left join fb_sitz fs on fs.hk_firma = la.hk_firma
     outer apply (
         select coalesce(nullif(fd.norm_ort, ''), nullif(az.location_name, ''), nullif(kd.orte_text, ''), nullif(k.locations, ''), nullif(td.short_location, ''),
-                        nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, '')) as ort_stelle,
+                        nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, ''),
+                        nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end) as ort_stelle,
                case when coalesce(nullif(fd.norm_ort, ''), nullif(az.location_name, ''), nullif(kd.orte_text, ''), nullif(k.locations, ''), nullif(td.short_location, ''),
-                                  nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, '')) is null
+                                  nullif(t.location, ''), nullif(fl.location, ''), nullif(te.buyer_city, ''),
+                        nullif(fm.ort, ''), case when vg.art = 'zuschlag' then nullif(vg.firma_ort, '') else nullif(vg.auftraggeber_ort, '') end) is null
                          and kd.plz is null and nullif(concat_ws(' ', az.location_area, kd.region), '') is null
-                         and coalesce(t.is_remote, fd.norm_ist_remote, 0) = 0 then 1 else 0 end as ohne_ort
+                         and coalesce(t.is_remote, fd.norm_ist_remote, 0) = 0
+                         and h.collision_code <> 'freelancermap' then 1 else 0 end as ohne_ort
     ) oc
+    outer apply (   -- freelancermap: Eckdaten vor dem Text (NULL-Felder entfallen)
+        select concat_ws(char(10) + char(10),
+                   nullif(concat_ws(' | ', 'Start: ' + fm.start_text, 'Laufzeit: ' + cast(fm.laufzeit_monate as nvarchar(10)) + ' Monate',
+                                    'Remote-Anteil: ' + cast(fm.remote_prozent as nvarchar(10)) + ' %',
+                                    case when fm.vertragsart = 'employee_leasing' then N'Arbeitnehmerüberlassung' end,
+                                    case when fm.ist_endkunde = 1 then 'direkt vom Endkunden' end,
+                                    case when fm.ist_bewerbung_pausiert = 1 then 'Bewerbung derzeit pausiert' end), ''),
+                   nullif(fm.beschreibung, '')) as text
+        where fm.hk_stelle is not null
+    ) fm_text
+    outer apply (   -- vergabe: beim Zuschlag zuerst der Anlass (wer, von wem, wie viel, bis wann), dann die Beschreibung
+        select case when vg.art = 'zuschlag'
+                    then concat_ws(char(10),
+                             N'Öffentlicher Auftrag vergeben an: ' + vg.firma_name,
+                             'Auftraggeber: ' + vg.auftraggeber,
+                             'Auftragswert: ' + case when vg.wert > 0 then format(vg.wert, 'N0', 'de-DE') end + ' ' + coalesce(vg.waehrung, 'EUR'),
+                             'Laufzeit bis: ' + convert(nvarchar(10), vg.laufzeit_ende, 104),
+                             'Laufzeit: ' + cast(vg.laufzeit_monate as nvarchar(10)) + ' Monate',
+                             nullif(vg.beschreibung, ''))
+                    else nullif(vg.beschreibung, '') end as text
+        where vg.hk_stelle is not null
+    ) vg_text
 ),
 
 einsatz_name as (   -- bekannte Orte/Bundeslaender (ohne landesweite Angaben); binaerer Vergleich auf kleingeschriebenen Texten (schnell)
@@ -185,7 +234,7 @@ basis2 as (   -- Einsatzort aus dem Text hat Vorrang vor dem Feld "Ort" der Seit
            case when e.name_norm is not null then 'einsatzort_text' else b.ort_quelle end as ort_quelle,
            b.location_area,
            case when e.name_norm is not null then null else b.plz_roh end as plz_roh,
-           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.hk_firma
+           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist_roh, b.vergabe_art, b.hk_firma
     from basis b
     left join einsatz e on e.hk_stelle = b.hk_stelle
 ),
@@ -213,13 +262,13 @@ ort_k as (   -- Ortsname normalisieren: "1010 wien" -> "wien", "wien 2. bezirk" 
 
 region as (
     select o.*,
-           coalesce(
+           case when o.land_roh in ('DE', 'CH', 'LI') then null else coalesce(   -- Ausland: kein Abgleich mit oesterreichischen Ortsnamen
                on1.bundesland,
                (select top 1 x.bundesland from (select distinct bundesland from {{ ref('ref_lead_engine__ort') }}) x
                  where o.location_area like '%' + x.bundesland + '%'),
                (select top 1 z.bundesland from {{ ref('ref_lead_engine__ort') }} z where z.plz = o.plz_roh),
-               (select top 1 z.bundesland from {{ ref('ref_lead_engine__ort') }} z where z.plz = left(o.ort_name0, 4) and o.ort_name0 like '[1-9][0-9][0-9][0-9] %')) as bundesland,
-           on1.bezirk, coalesce(on1.ist_remote, 0) as ist_remote_ort
+               (select top 1 z.bundesland from {{ ref('ref_lead_engine__ort') }} z where z.plz = left(o.ort_name0, 4) and o.ort_name0 like '[1-9][0-9][0-9][0-9] %')) end as bundesland,
+           case when o.land_roh in ('DE', 'CH', 'LI') then null else on1.bezirk end as bezirk, coalesce(on1.ist_remote, 0) as ist_remote_ort
     from ort_k o
     left join {{ ref('ref_lead_engine__ort_name') }} on1 on on1.name_norm = o.ort_name
 ),
@@ -286,7 +335,8 @@ select
     cast(coalesce(fa.ist_vermittler, 0) as int)                                         as ist_vermittler,
     fa.mitarbeiter, ab.groessenklasse_code, fa.branche, fa.technologien, fa.konzern_hinweis, fa.fremde_jobdomain,
     r.budget_text, r.stundensatz_min, r.reaktionen,
-    r.aus_projektarbeit, r.aus_projekte_suche
+    r.aus_projektarbeit, r.aus_projekte_suche,
+    r.frist_roh, r.vergabe_art
 from region r
 left join firma fm on fm.hk_firma = r.hk_firma
 left join firma_attr fa on fa.hk_firma = r.hk_firma

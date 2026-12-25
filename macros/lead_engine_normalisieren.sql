@@ -52,3 +52,19 @@ nullif(lower(case when charindex('/', replace(replace(replace({{ url }}, 'https:
 {%- set v = "lower(replace(replace(replace(" ~ spalte ~ ", ' ', ''), '-', ''), 'fn', ''))" -%}
 nullif(substring({{ v }}, patindex('%[^0]%', {{ v }} + 'x'), 30), '')
 {%- endmacro %}
+
+{% macro lead_engine_ausschreibung_titel(spalte) %}
+{#- Titel einer Ausschreibung ohne den Vorsatz von TED: "Österreich – IT-Dienste: Beratung, ... – DWH-Dienstleistungen 2026" -> "DWH-Dienstleistungen 2026".
+    TED stellt jedem Titel Laenderliste und CPV-Bezeichnung voran (Trenner: Leerzeichen, Halbgeviertstrich U+2013, Leerzeichen); die CPV-Bezeichnung ist kein
+    Titeltext des Auftraggebers. Entfernt wird nur, wenn Österreich/Austria vor dem ersten Trenner steht und nach dem zweiten noch Text folgt; sonst bleibt der
+    Titel, wie er ist. Weitere Trenner im Titel selbst bleiben. Ein fuehrendes "- " des Resttitels entfaellt. NULL bleibt NULL.
+    Verwendung: {{ lead_engine_ausschreibung_titel('te.titel') }} -#}
+{%- set tr = "(N' ' + nchar(8211) + N' ')" -%}
+{%- set p1 = "charindex(" ~ tr ~ ", " ~ spalte ~ ")" -%}
+{%- set p2 = "charindex(" ~ tr ~ ", " ~ spalte ~ ", " ~ p1 ~ " + 3)" -%}
+{%- set rest = "ltrim(rtrim(substring(" ~ spalte ~ ", " ~ p2 ~ " + 3, 4000)))" -%}
+case when {{ p1 }} > 0 and {{ p2 }} > 0 and {{ rest }} <> ''
+          and (charindex(N'Österreich', {{ spalte }}) between 1 and {{ p1 }} or charindex(N'Austria', {{ spalte }}) between 1 and {{ p1 }})
+     then case when {{ rest }} like '- _%' then ltrim(substring({{ rest }}, 3, 4000)) else {{ rest }} end
+     else {{ spalte }} end
+{%- endmacro %}
