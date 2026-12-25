@@ -1,4 +1,4 @@
-{#- Gegenprobe zu lead_massstab_grenzen: Die View muss min(20, Zahl der zaehlenden Entscheidungen zu vorhandenen Gelegenheiten)
+{#- Gegenprobe zu assert_lead_massstab_grenzen: Die View muss min(20, Zahl der zaehlenden Entscheidungen zu vorhandenen Gelegenheiten)
     Beispiele liefern. Faengt Filter, die versehentlich alles verwerfen; eine leere Liste besteht sonst jeden anderen Test.
     Haben alte und heutige gelegenheit_id einen Status, gilt der juengste. -#}
 with status_heute as (
