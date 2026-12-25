@@ -53,7 +53,8 @@ treffer as (
 select
     cast(alt_gelegenheit_id as char(32))                                         as alt_gelegenheit_id,
     min(gelegenheit_id)                                                          as gelegenheit_id,
-    cast(getdate() as datetime2(6))                                              as dss_load_date
+    cast(getdate() as datetime2(6))                                              as dss_load_date,
+    cast('bv_stelle_cluster' as varchar(50))                                     as dss_record_source
 from treffer
 group by alt_gelegenheit_id
 having count(*) = 1
