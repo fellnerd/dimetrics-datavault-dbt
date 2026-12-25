@@ -16,11 +16,14 @@
          ein bekannter Ort oder ein Bundesland (ref_lead_engine__ort_name, ohne landesweite Angaben) setzt ort (ort_quelle 'einsatzort_text', volle Regionspunkte).
          Wird nichts erkannt, bleibt das Feld "Ort" der Seite.
     Nicht enthalten (Phase B): Website-Detailtexte, Lead-Status.
+    Titel: titel_roh wie von der Quelle (Grundlage des Cluster-Schluessels, damit gelegenheit_id stabil bleibt); titel bei Website-Stellen ohne angeklebte Zusaetze.
+    frist: Abgabefrist der Ausschreibung (nur TED).
     Materialisierung: Tabelle statt View (Business Vault sonst virtuell): die Berechnung (viele Satelliten, Textnormalisierung) wird von
     bv_stelle_thema, bv_stelle_cluster und bv_gelegenheit_score mehrfach gebraucht und waere als View je Abfrage zu teuer.
     Version: 2026-10-26 V1.0 Erste Fassung
     Version: 2026-11-04 V1.2 Einsatzort aus dem Text (freelancer.at): Zeile "Einsatzort:" -> remote, bekannter Ort/Bundesland (ort_quelle 'einsatzort_text')
     Version: 2026-12-25 V1.3 karriere.at: fruehestes statt juengstes Datum (Auffrischungen machten alte Anzeigen neu, tage_online und B1 griffen nicht)
+    Version: 2026-12-25 V1.4 Website-Titel von angeklebten Zusaetzen getrennt (titel_roh bleibt), neue Spalte frist
     Version: 2026-11-03 V1.1 Ortskette (Impressum-PLZ), Ortsnamen-Normalisierung und Alias-Seed (lead_engine_ort_alias)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['business_vault']) }}
@@ -127,6 +130,7 @@ basis as (
         case when fd.norm_budget_einheit = 'stunde' then fd.norm_budget_min end         as stundensatz_min,
         fd.norm_reaktionen                                                              as reaktionen,
         s.aus_projektarbeit, s.aus_projekte_suche, te.buyer_name,
+        try_cast(te.deadline_date as date)                                             as frist,
         la.hk_firma
     from {{ ref('hub_stelle') }} h
     left join sicht s on s.hk_stelle = h.hk_stelle
@@ -185,7 +189,7 @@ basis2 as (   -- Einsatzort aus dem Text hat Vorrang vor dem Feld "Ort" der Seit
            case when e.name_norm is not null then 'einsatzort_text' else b.ort_quelle end as ort_quelle,
            b.location_area,
            case when e.name_norm is not null then null else b.plz_roh end as plz_roh,
-           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.hk_firma
+           b.land_roh, b.budget_text, b.stundensatz_min, b.reaktionen, b.aus_projektarbeit, b.aus_projekte_suche, b.buyer_name, b.frist, b.hk_firma
     from basis b
     left join einsatz e on e.hk_stelle = b.hk_stelle
 ),
@@ -251,7 +255,16 @@ abschluss as (   -- Groessenklasse des juengsten Jahresabschlusses je Master-Fir
 )
 
 select
-    r.hk_stelle, r.quelle, r.stelle_bk, r.titel, r.url, r.text, r.text_quelle,
+    r.hk_stelle, r.quelle, r.stelle_bk,
+    r.titel                                                                             as titel_roh,
+    -- Website-Titel: nach dem Geschlechtszusatz angeklebte Ortsangaben/Beschaeftigungsart abschneiden ("Trainer (m/f/d)AnifFull-time")
+    case when r.quelle = 'website'
+         then left(tb.t, coalesce((select min(v.x)
+                                   from (values (nullif(patindex(N'%/[dxfmw])[A-ZÄÖÜ]%', tb.t collate Latin1_General_BIN2), 0) + 2),
+                                                (nullif(patindex(N'%genders)[A-ZÄÖÜ]%', tb.t collate Latin1_General_BIN2), 0) + 7),
+                                                (nullif(patindex(N'%gender)[A-ZÄÖÜ]%', tb.t collate Latin1_General_BIN2), 0) + 6)) v(x)), len(tb.t)))
+         else r.titel end                                                               as titel,
+    r.url, r.text, r.text_quelle,
     coalesce(r.veroeffentlicht_roh, r.erste_sichtung)                                   as veroeffentlicht_am,
     case when r.veroeffentlicht_roh is null then 1 else 0 end                           as datum_geschaetzt,
     r.erste_sichtung, r.letzte_sichtung,
@@ -286,8 +299,11 @@ select
     cast(coalesce(fa.ist_vermittler, 0) as int)                                         as ist_vermittler,
     fa.mitarbeiter, ab.groessenklasse_code, fa.branche, fa.technologien, fa.konzern_hinweis, fa.fremde_jobdomain,
     r.budget_text, r.stundensatz_min, r.reaktionen,
-    r.aus_projektarbeit, r.aus_projekte_suche
+    r.aus_projektarbeit, r.aus_projekte_suche,
+    r.frist
 from region r
+cross apply (select case when r.quelle = 'website' and r.titel like N'Bildrechte:%Adobe Stock%'
+                         then substring(r.titel, charindex(N'Adobe Stock', r.titel) + 11, 2000) else r.titel end as t) tb
 left join firma fm on fm.hk_firma = r.hk_firma
 left join firma_attr fa on fa.hk_firma = r.hk_firma
 left join abschluss ab on ab.master_firma_bk = fm.master_firma_bk

@@ -45,7 +45,7 @@ seeds:
         bemerkung: nvarchar(300)
 
   - name: lead_engine_regel
-    description: "Begriffslisten der Vorscore-Regeln: vermittler_firma/vermittler_text (Personalvermittlung), titel_abschlag (Einsteiger im Titel), fremd_system (fremde Systeme), ms_signal (Microsoft-Stack als Datensignal). modus: wort (ganzes Wort), prefix (Wortanfang), enthaelt (Teilzeichenkette; Firmenname bzw. Text)."
+    description: "Begriffslisten der Vorscore-Regeln: vermittler_firma/vermittler_text (Personalvermittlung), titel_abschlag (Einsteiger im Titel), fremd_system (fremde Systeme, Titel oder Text), fremd_titel (fremde Systeme, nur im Titel), rolle_fremd (fremde Rolle im Titel), rolle_ausnahme (Daten-Begriffe im Titel, die den Rollen-Abzug aufheben), ms_signal (Microsoft-Stack als Datensignal). modus: wort (ganzes Wort), prefix (Wortanfang), enthaelt (Teilzeichenkette; Firmenname bzw. Text)."
     config:
       schema: seed
       column_types:
@@ -59,7 +59,7 @@ seeds:
           - not_null
           - accepted_values:
               arguments:
-                values: [vermittler_firma, vermittler_text, titel_abschlag, fremd_system, ms_signal]
+                values: [vermittler_firma, vermittler_text, titel_abschlag, fremd_system, fremd_titel, rolle_fremd, rolle_ausnahme, ms_signal]
       - name: begriff
         data_tests: [not_null]
       - name: modus
