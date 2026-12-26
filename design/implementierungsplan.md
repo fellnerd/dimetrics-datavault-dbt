@@ -236,6 +236,7 @@ Die Quelle gehört als Kollisionscode in Segment 2 von `dss_business_key`, weil 
 | `sat_stelle__theirstack` | Titel, URL, `date_posted`, `closed_at`, Ort, Seniorität, remote, hybrid, Technologien als Text | `description`, Geodaten |
 | `sat_firma__theirstack` | Name, Domain, Mitarbeiterzahl, Größenklasse, Branche, LinkedIn, Vermittler-Flag | Zähler wie `num_jobs` |
 | `sat_stelle__website` | Titel, URL |  |
+| `sat_stelle__website_detail` | Textart, Beschreibung, Veröffentlichung, gültig bis, Beschäftigungsart, PLZ, Ort, Region |  |
 | `sat_stelle_sichtung` | `run_id`, `query_ids` |  |
 
 Der letzte Satellit ist ein **Sichtungs-Satellit**: Er bekommt bei jedem Lauf eine Zeile, auch wenn sich an der Anzeige nichts ändert. Daraus leitest du „zuletzt gesehen“ und „nicht mehr online“ ab, was für die Lead-Bewertung wichtig ist.

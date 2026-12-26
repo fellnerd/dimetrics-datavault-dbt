@@ -138,6 +138,18 @@ models:
       - name: hashdiff
         data_tests: [not_null]
 
+  - name: sat_stelle__website_detail
+    description: "Anzeigenseite der Firmen-Website (nur passende Titel): Textart, Beschreibung, Veröffentlichung, gültig bis, Beschäftigungsart, PLZ, Ort, Region."
+    columns:
+      - name: hk_stelle
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('hub_stelle'), field: hk_stelle}
+              config: {severity: warn}
+      - name: hashdiff
+        data_tests: [not_null]
+
   - name: sat_stelle__ted
     description: "TED-Bekanntmachung: Titel, Art, Auftraggeber (Name, Ort), Veröffentlichung, Frist, Beschreibung, Ausführungsort, CPV, URL."
     columns: *sat_stelle_columns

@@ -9,6 +9,7 @@ erDiagram
     hub_stelle ||--o{ sat_stelle__karriere : hk_stelle
     hub_stelle ||--o{ sat_stelle__theirstack : hk_stelle
     hub_stelle ||--o{ sat_stelle__website : hk_stelle
+    hub_stelle ||--o{ sat_stelle__website_detail : hk_stelle
     hub_stelle ||--o{ sat_stelle_sichtung__karriere : hk_stelle
     hub_stelle ||--o{ sat_stelle_sichtung__theirstack : hk_stelle
     hub_stelle ||--o{ sat_stelle_sichtung__website : hk_stelle
