@@ -5,7 +5,7 @@
     Zweck: gelegenheit_id = MD5(master_firma_bk|titel_norm). Der Master wechselt von 'n:<name>' oder 'd:<domain>' auf 'd:'/'fn:', sobald eine Firma
            Domain oder Firmenbuchnummer bekommt; das Urteil haengt dann an der alten ID. Die Views lesen die Urteile ueber diese Zuordnung
            (Macro lead_engine_ki_urteile). Das Board liest lead_gelegenheit_kennung_v und zieht seine Zeilen nach.
-    Ermittlung: je Firma die frueher moeglichen Master ('n:<name>', 'd:<Domain>': die eigene, sonst die ueber den Namen uebernommene), damit und mit titel_norm den
+    Ermittlung: je Firma die frueher moeglichen Master ('<quelle>:<bk>', 'n:<name>', 'd:<Domain>': die eigene, sonst die ueber den Namen uebernommene), damit und mit titel_norm den
            alten Schluessel nachrechnen (MD5 ueber nvarchar wie in bv_stelle_cluster). Zeigt eine alte ID auf mehrere heutige, fehlt sie.
     Schluessel: alt_gelegenheit_id (char(32), PK).
     Laufzeit: Hash Joins sind vorgegeben (unter 1 Sekunde); ohne sie rechnet SQL Server die Schluessel verschachtelt neu (ueber 15 Sekunden).
@@ -13,6 +13,7 @@
     Version: 2026-12-25 V1.0 Erste Fassung
     Version: 2026-12-25 V1.1 auch IDs mit Status im Board (fuer lead_massstab_v)
     Version: 2026-12-26 V1.2 auch IDs aus Bewerbungen, Auftraegen, Kontakten und der Status-Historie (Nachzug im Board)
+    Version: 2026-12-26 V1.3 auch der fruehere Master <quelle>:<bk> (Firma ohne Namen und Domain)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
           post_hook=["{{ lead_engine_tabelle_schluessel('alt_gelegenheit_id', 'char(32)', none, 1) }}", "{{ lead_engine_tabelle_schluessel('alt_gelegenheit_id', 'char(32)', none, 2) }}"]) }}
@@ -52,6 +53,9 @@ kandidat as (   -- moegliche fruehere Master je Firma (union entfernt doppelte)
     from {{ ref('bv_firma_same_as_basis') }} a
     left hash join name_domain nd on nd.name_norm = a.name_norm
     where coalesce(a.domain, nd.domain) is not null
+    union                               -- Firma ohne Namen und Domain: Master war '<quelle>:<bk>'
+    select hk_firma, cast(collision_code + ':' + firma_bk as nvarchar(4000))
+    from {{ ref('bv_firma_same_as_basis') }}
 ),
 
 link_aktuell as (   -- heutige Firma der Stelle, wie in bv_stelle_merkmale

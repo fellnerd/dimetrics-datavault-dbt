@@ -32,7 +32,10 @@ select
     {{ lead_engine_fn_norm('vg.firmenbuchnummer') }}                                      as fn_vergabe,
     case when f.master_firma_bk like 'fn:%' then substring(f.master_firma_bk, 4, 30) end  as fn_master,
     try_cast(v.fetched_at as date)                                                        as letzter_versuch,
-    v.qualitaet                                                                           as letzte_qualitaet
+    try_cast(v.fetched_at as datetime2(6))                                                as letzter_versuch_um,
+    v.qualitaet                                                                           as letzte_qualitaet,
+    cast(getdate() as datetime2(6))                                                       as dss_load_date,
+    cast('bv_firma_same_as' as varchar(50))                                               as dss_record_source
 from {{ ref('bv_firma_same_as') }} f
 left join {{ ref('lead_firmen') }} lf on lf.master_firma_bk = f.master_firma_bk
 left join {{ ref('dim_firma') }} d on d.firma_id = cast(f.firma_bk as nvarchar(255)) and d.quelle_code = f.collision_code

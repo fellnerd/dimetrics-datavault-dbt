@@ -24,7 +24,7 @@ with q as (
 versuch as (   -- juengster Versuch je Firma, ueber alle Quell-Firmen
     select x.firma_id, x.letzter_versuch, x.letzte_qualitaet
     from (select q.firma_id, q.letzter_versuch, q.letzte_qualitaet,
-                 row_number() over (partition by q.firma_id order by q.letzter_versuch desc, q.quelle, q.bk) as rn
+                 row_number() over (partition by q.firma_id order by q.letzter_versuch_um desc, q.letzter_versuch desc, q.quelle, q.bk) as rn
           from q
           where q.letzter_versuch is not null) x
     where x.rn = 1
@@ -33,7 +33,9 @@ versuch as (   -- juengster Versuch je Firma, ueber alle Quell-Firmen
 select
     q.firma_id, q.firma_name, q.quelle, q.bk, q.standort, q.fn_bekannt,
     v.letzter_versuch, v.letzte_qualitaet,
-    case fv.ki_einstufung_beste when 'A' then 1 when 'B' then 2 else 3 end              as rang
+    case fv.ki_einstufung_beste when 'A' then 1 when 'B' then 2 else 3 end              as rang,
+    cast(getdate() as datetime2(6))                                                     as dss_load_date,
+    cast('lead_firmenbuch_quelle' as varchar(50))                                       as dss_record_source
 from q
 left join versuch v on v.firma_id = q.firma_id
 left join {{ ref('lead_firmen_v') }} fv on fv.firma_id = q.firma_id
