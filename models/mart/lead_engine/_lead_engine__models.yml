@@ -125,10 +125,10 @@ models:
         data_tests: [not_null]
 
   - name: lead_gelegenheit_kennung
-    description: "Tabelle (Tageslauf): alte gelegenheit_id mit KI-Urteil oder Status im Board und die heutige gelegenheit_id (Master der Firma gewechselt). Nur eindeutige Zuordnungen. Die Views lesen die Urteile darüber."
+    description: "Tabelle (Tageslauf): alte gelegenheit_id mit KI-Urteil oder Eintrag im Board und die heutige gelegenheit_id (Master der Firma gewechselt). Nur eindeutige Zuordnungen. Die Views lesen die Urteile darüber."
     columns:
       - name: alt_gelegenheit_id
-        description: "Frühere gelegenheit_id, unter der ein KI-Urteil gespeichert ist; heute kein cluster_key mehr (Primärschlüssel)."
+        description: "Frühere gelegenheit_id, unter der ein KI-Urteil oder ein Eintrag im Board gespeichert ist; heute kein cluster_key mehr (Primärschlüssel)."
         data_type: char(32)
         data_tests: [not_null, unique]
       - name: gelegenheit_id
@@ -141,6 +141,52 @@ models:
       - name: dss_record_source
         description: "Herkunft der Zuordnung."
         data_type: varchar(50)
+
+  - name: lead_gelegenheit_kennung_v
+    description: "Für das Board: je alter gelegenheit_id die heutige (Nachzug in steuerung)."
+    columns:
+      - name: alt_gelegenheit_id
+        description: "Frühere gelegenheit_id."
+        data_tests: [not_null, unique]
+      - name: gelegenheit_id
+        description: "Heutige gelegenheit_id."
+        data_tests: [not_null]
+      - name: datenstand_am
+        description: "Ladezeit der Tabelle."
+
+  - name: lead_firmenbuch_quelle
+    description: |
+      Tabelle (Tageslauf): jede Quell-Firma (quelle, bk) mit der heutigen firma_id und den Firmenbuchnummern, die der Vault schon kennt.
+      Der Sammler übersetzt damit die im Board bestätigten Nummern in Quell-Firmen und erkennt Widersprüche. Nicht für den MCP.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [quelle, bk]
+    columns:
+      - name: firma_id
+        data_tests: [not_null]
+      - name: quelle
+        data_tests: [not_null]
+      - name: bk
+        data_tests: [not_null]
+
+  - name: lead_firmenbuch_offen
+    description: |
+      Tabelle (Tageslauf): Nachschlageliste des Sammlers für Firmen ohne angezeigte Firmenbuchnummer, je Quell-Firma eine Zeile,
+      rang 1 = KI-Urteil A, 2 = B, 3 = übrige. Erfolglose Versuche kommen erst nach der Wartezeit wieder. Nicht für den MCP.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [quelle, bk]
+    columns:
+      - name: firma_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('lead_firmen'), field: firma_id}}
+      - name: rang
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: [1, 2, 3], quote: false}}
 
   - name: lead_firmen
     description: |
@@ -554,7 +600,7 @@ models:
       - name: geschaeftsfuehrung
         description: "Geschäftsführung laut Firmenbuch-Auszug. Leer, wenn unbekannt."
       - name: website
-        description: "Website der Firma, nur wenn die Domain bekannt ist (auch bei Firmen mit Firmenbuchnummer)."
+        description: "Website der Firma: aus der bekannten Domain, sonst die von der Einzelprüfung gefundene Website. Leer, wenn unbekannt."
       - name: anzahl_gelegenheiten
         description: "Zahl der Gelegenheiten der Firma in den letzten 30 Tagen."
       - name: auftrag_id
@@ -748,3 +794,29 @@ models:
           - accepted_values: {arguments: {values: ['neu', 'geaendert', 'angefordert']}}
       - name: datenstand_am
         description: "Ladezeit der Tabelle; nicht von heute = veraltet."
+
+  - name: lead_firma_kennung
+    description: "Alte firma_id-Werte (d:, n:, <quelle>:<bk>) je hk_firma mit der heutigen firma_id. Nur eindeutige, nicht mehr gültige Kennungen."
+    columns:
+      - name: hk_firma
+        data_tests: [not_null]
+      - name: alt_firma_id
+        data_tests: [not_null]
+      - name: firma_id
+        data_tests: [not_null]
+
+  - name: lead_firma_kennung_v
+    description: "Für das Board: je alter Kennung die heutige firma_id (Nachzug in steuerung, Umleitung alter Links)."
+    columns:
+      - name: alt_firma_id
+        description: "Frühere firma_id."
+        data_tests: [not_null, unique]
+      - name: firma_id
+        description: "Heutige firma_id."
+        data_tests: [not_null]
+      - name: alt_art
+        description: "Regel des alten Schlüssels: d, n oder quelle."
+        data_tests:
+          - accepted_values: {arguments: {values: ['d', 'n', 'quelle']}}
+      - name: datenstand_am
+        description: "Ladezeit der Tabelle."

@@ -23,6 +23,7 @@
       Keine Zeile = Grundmassstab.
     Nie ausgegeben: notiz, Ansprechpersonen, geaendert_von.
     Quellen: bv_gelegenheit_score, lead_gelegenheit_kennung, landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, steuerung.profil_kurztext (live)
+    Version: 2026-12-26 V1.1 vom Board-Nachzug geleerte Statuszeilen zaehlen nicht (Macro lead_engine_ohne_nachzug_rest)
     Version: 2026-12-25 V1.0 Erste Fassung
 #}
 {{ config(materialized='view', tags=['report']) }}
@@ -45,7 +46,7 @@ with aktuell as (   -- je Gelegenheit die juengste Zeile, falls alte und heutige
            row_number() over (partition by coalesce(kz.gelegenheit_id, s.gelegenheit_id) order by s.geaendert_am desc, s.gelegenheit_id) as rn
           from {{ source('steuerung', 'gelegenheit_status') }} s
           left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
-          where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}) x
+          where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}{{ lead_engine_ohne_nachzug_rest('s') }}) x
     where x.rn = 1
 ),
 
@@ -55,7 +56,7 @@ verlauf as (   -- alle Fassungen der Status-Zeilen (Historie und aktuell)
            s.geaendert_am
     from {{ source('steuerung', 'gelegenheit_status') }} for system_time all as s
     left join {{ ref('lead_gelegenheit_kennung') }} kz on kz.alt_gelegenheit_id = s.gelegenheit_id
-    where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}
+    where 1 = 1{{ lead_engine_standard_profil('s', 'gelegenheit_status') }}{{ lead_engine_ohne_nachzug_rest('s') }}
 ),
 
 seit as (   -- erste Fassung der laufenden Entscheidung: nach ihr gab es keine mit anderer Seite
