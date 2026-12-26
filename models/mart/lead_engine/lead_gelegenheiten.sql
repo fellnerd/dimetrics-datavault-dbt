@@ -19,6 +19,7 @@
     Version: 2026-12-25 V1.4 Quellen hays, stepstone und derstandard im Fingerabdruck
     Version: 2026-12-25 V1.2 inhalt_geaendert_am ueber Inhalts-Fingerabdruck statt Ladezeit (445 von 512 Wiederholungsurteilen waren unnoetig)
     Version: 2026-12-25 V1.5 gefunden_am
+    Version: 2026-12-26 V1.6 leitung_art (Leitungsstelle laut Titel: 'daten', 'it', sonst NULL; Macro lead_engine_leitung_art)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
           post_hook=["{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 1) }}", "{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 2) }}", "{{ lead_engine_tabelle_schluessel('gelegenheit_id', 'char(32)', 'vorscore', 3) }}"]) }}
@@ -88,8 +89,10 @@ select
     cast(case when d.cluster_key is not null then 1 else 0 end as int)         as ist_dublette,
     cast(f.gefunden_am as datetime2(6))                                          as gefunden_am,
     cast(getdate() as datetime2(6))                                              as dss_load_date,
-    cast('bv_gelegenheit_score' as varchar(50))                                  as dss_record_source
+    cast('bv_gelegenheit_score' as varchar(50))                                  as dss_record_source,
+    {{ lead_engine_leitung_art('n.titel_n', 's.firma_name', 's.ist_personalvermittlung') }} as leitung_art
 from s
+cross apply (select {{ lead_engine_text_norm('s.titel') }} as titel_n) n
 left join geaendert g on g.cluster_key = s.cluster_key
 left join dublette d on d.cluster_key = s.cluster_key
 left join gefunden f on f.cluster_key = s.cluster_key
