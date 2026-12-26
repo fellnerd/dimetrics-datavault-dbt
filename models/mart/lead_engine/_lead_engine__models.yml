@@ -154,6 +154,40 @@ models:
       - name: datenstand_am
         description: "Ladezeit der Tabelle."
 
+  - name: lead_firmenbuch_quelle
+    description: |
+      Tabelle (Tageslauf): jede Quell-Firma (quelle, bk) mit der heutigen firma_id und den Firmenbuchnummern, die der Vault schon kennt.
+      Der Sammler übersetzt damit die im Board bestätigten Nummern in Quell-Firmen und erkennt Widersprüche. Nicht für den MCP.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [quelle, bk]
+    columns:
+      - name: firma_id
+        data_tests: [not_null]
+      - name: quelle
+        data_tests: [not_null]
+      - name: bk
+        data_tests: [not_null]
+
+  - name: lead_firmenbuch_offen
+    description: |
+      Tabelle (Tageslauf): Nachschlageliste des Sammlers für Firmen ohne angezeigte Firmenbuchnummer, je Quell-Firma eine Zeile,
+      rang 1 = KI-Urteil A, 2 = B, 3 = übrige. Erfolglose Versuche kommen erst nach der Wartezeit wieder. Nicht für den MCP.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [quelle, bk]
+    columns:
+      - name: firma_id
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('lead_firmen'), field: firma_id}}
+      - name: rang
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: [1, 2, 3], quote: false}}
+
   - name: lead_firmen
     description: |
       Tabelle (Tageslauf) hinter lead_firmen_v und lead_ki_offen_v: dieselben Spalten ohne ki_*, zusätzlich groessenklasse_code und domain. Wird nicht direkt
