@@ -1,7 +1,7 @@
 {#
     Mart (publizierte View): lead_ki_offen_v
     Arbeitsliste fuer den Skill lead-bewertung (taeglich 06:30): Gelegenheiten, die ein KI-Urteil brauchen.
-    Aufnahme: wie lead_gelegenheiten_v (30 Tage, nicht ausgeschlossen) und vorscore >= 40, Status nicht 'kein fit' oder 'erledigt', und
+    Aufnahme: wie lead_gelegenheiten_v (30 Tage, nicht ausgeschlossen) und vorscore >= 40 oder leitung_art = 'daten' (Leitung fuer Daten, auch ohne Text), Status nicht 'kein fit' oder 'erledigt', und
       grund 'neu'        : noch kein KI-Urteil
       grund 'geaendert'  : seit dem letzten Urteil haben sich Titel, Text, Ort, Vertrag, Budget oder Frist geaendert oder eine Quelle kam dazu.
                            Vorberechnet in lead_gelegenheiten.inhalt_geaendert_am.
@@ -26,6 +26,7 @@
     Version: 2026-11-04 V1.2 ohne Dubletten
     Version: 2026-11-04 V1.1 Duenne View auf den Tabellen (MCP-Laufzeit), inhalt_geaendert_am vorberechnet
     Version: 2026-12-25 V1.6 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
+    Version: 2026-12-26 V1.7 Leitungsstellen fuer Daten auch unter Vorscore 40
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -99,14 +100,14 @@ left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_i
 left join {{ source('steuerung', 'firma_status') }} fs on fs.firma_id = g.firma_id
 {% if mit_auftraegen -%}
 where (   a.gelegenheit_id is not null   -- offener Auftrag: unabhaengig von Vorscore, Dublette und Status
-       or (    g.vorscore >= 40 and g.ist_dublette = 0 and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am)
+       or (    (g.vorscore >= 40 or g.leitung_art = 'daten') and g.ist_dublette = 0 and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am)
            and coalesce(g.status, '') not in ('kein fit', 'erledigt')
            -- Entscheidungen aus dem Board, live
            and coalesce(gs.status, 'neu') not in ('kein_fit', 'erledigt', 'beworben', 'kontaktiert')
            -- CASE statt NOT (...): ohne Eintrag im Board ist der Status NULL, NOT (NULL) wuerde jede Zeile verwerfen
            and case when gs.status = 'spaeter' and gs.wiedervorlage > cast(getdate() as date) then 1 else 0 end = 0))
 {%- else -%}
-where (   (g.vorscore >= 40 and g.ist_dublette = 0 and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am))
+where (   ((g.vorscore >= 40 or g.leitung_art = 'daten') and g.ist_dublette = 0 and (ki.gelegenheit_id is null or g.inhalt_geaendert_am > ki.bewertet_am))
        or (a.angefordert_am is not null and (ki.gelegenheit_id is null or a.angefordert_am > ki.bewertet_am)))
   and coalesce(g.status, '') not in ('kein fit', 'erledigt')
   -- Entscheidungen aus dem Board, live

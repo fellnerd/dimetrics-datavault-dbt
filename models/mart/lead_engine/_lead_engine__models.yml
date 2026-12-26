@@ -319,6 +319,12 @@ models:
         data_tests: [not_null]
       - name: ki_erstbewertet_am
         description: "Zeitpunkt (UTC) des frühesten KI-Urteils zur Gelegenheit, live aus der Eingangstabelle. Leer = noch nicht bewertet."
+      - name: leitung_art
+        description: "Leitungsstelle laut Titel: 'daten' (Data, BI, Analytics, Reporting) oder 'it' (IT, CIO, Digitalisierung), sonst leer. Vermittler und Personalberatungen immer leer."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['daten', 'it']
 
   - name: lead_firmen_v
     description: |
@@ -406,7 +412,7 @@ models:
 
   - name: lead_ki_offen_v
     description: |
-      Arbeitsliste für die KI-Bewertung: Gelegenheiten mit Vorscore ab 40, die noch kein KI-Urteil haben (grund 'neu') oder seit dem letzten
+      Arbeitsliste für die KI-Bewertung: Gelegenheiten mit Vorscore ab 40 (Leitungsstellen für Daten auch darunter), die noch kein KI-Urteil haben (grund 'neu') oder seit dem letzten
       Urteil inhaltlich geändert wurden (grund 'geaendert') oder im Board zur Neubewertung vorgemerkt sind (grund 'angefordert', auch ohne bisheriges Urteil, unter Vorscore 40 und trotz Status); sonst ohne im Board bearbeitete Gelegenheiten. Gesperrte Firmen nie. Nach rang aufsteigend, dann vorscore absteigend abrufen. Blättern über gelegenheit_id.
     columns:
       - name: gelegenheit_id
@@ -720,6 +726,8 @@ models:
         data_tests: [not_null]
       - name: ki_erstbewertet_am
         description: "Frühestes KI-Urteil (UTC) zu Profil und Gelegenheit. Leer = noch nicht bewertet."
+      - name: leitung_art
+        description: "Immer leer (Signale nur beim Standardprofil); vorhanden, damit die Spalten wie bei lead_gelegenheiten_v sind."
 
   - name: lead_profil_firmen_v
     description: "Firmenblick je Suchprofil: Spalte profil, danach dieselben Spalten wie lead_firmen_v (status und status_am leer)."

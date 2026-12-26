@@ -20,6 +20,7 @@
     Version: 2026-12-25 V1.3 Status live aus dem Board, neue Spalte ist_firma_gesperrt
     Version: 2026-12-25 V1.4 neue Spalten gefunden_am und ki_erstbewertet_am (am Ende)
     Version: 2026-12-25 V1.5 Urteile alter gelegenheit_id zaehlen mit (Macro lead_engine_ki_urteile)
+    Version: 2026-12-26 V1.6 neue Spalte leitung_art (am Ende)
 #}
 {{ config(materialized='view', tags=['report']) }}
 
@@ -50,7 +51,8 @@ select
     ki.bewertet_am                                                               as ki_bewertet_am,
     cast(case when fs.status = 'gesperrt' and (fs.gesperrt_bis is null or fs.gesperrt_bis >= cast(getdate() as date)) then 1 else 0 end as int) as ist_firma_gesperrt,
     t.gefunden_am,
-    ki.erstbewertet_am                                                           as ki_erstbewertet_am
+    ki.erstbewertet_am                                                           as ki_erstbewertet_am,
+    t.leitung_art
 from {{ ref('lead_gelegenheiten') }} t
 left join ki on ki.gelegenheit_id = t.gelegenheit_id
 left join {{ source('steuerung', 'gelegenheit_status') }} gs on gs.gelegenheit_id = t.gelegenheit_id{{ lead_engine_standard_profil('gs', 'gelegenheit_status') }}
