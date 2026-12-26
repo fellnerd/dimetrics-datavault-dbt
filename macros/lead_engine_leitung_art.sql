@@ -6,11 +6,11 @@
 {%- set leitung = ['head of ', 'leiter', 'leitung', 'teamlead', 'team lead', 'teamleit', 'bereichsleit', 'abteilungsleit', ' chief ', ' cio '] -%}
 {%- set keine_leitung = ['projektleit', 'projekt leit', 'gebietsleit', 'gebietsverkauf', 'betriebsleit', 'filialleit'] -%}
 {%- set daten = ['data', 'daten', ' bi ', 'business intelligence', 'analytics', ' dwh ', 'reporting'] -%}
-{%- set it = [' it ', 'informationstechnologie', ' cio ', 'digitalisierung'] -%}
+{%- set it = [' it ', 'informationstechnologie', ' cio ', 'information officer', 'digitalisierung'] -%}
 {%- set vermittler_namen = ['personalberat', 'personalmanagement', 'personalvermitt', 'manpower', 'hapeko'] -%}
-{#- Vor der Pruefung entfernt, damit sie allein nichts ausloesen: ' begleit' enthaelt "leit", Datenschutz ist kein Datenthema -#}
+{#- Vor der Pruefung entfernt, damit sie allein nichts ausloesen: ' begleit' enthaelt "leit", Datenschutz und Datenbankbetrieb sind kein Datenthema -#}
 {%- set ns = namespace(leitung="replace(" ~ titel_norm ~ ", 'begleit', ' ')", daten=titel_norm, it=titel_norm) -%}
-{%- for w in ['datenschutz', 'data center', 'datacenter', 'data centre', 'rechenzentrum'] -%}
+{%- for w in ['datenschutz', 'data center', 'datacenter', 'data centre', 'rechenzentrum', 'database', 'datenbank'] -%}
 {%- set ns.daten = "replace(" ~ ns.daten ~ ", '" ~ w ~ "', ' ')" -%}
 {%- endfor -%}
 {%- for w in [' it controlling', ' it support', ' it service'] -%}
