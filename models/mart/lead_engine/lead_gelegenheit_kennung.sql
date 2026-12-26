@@ -1,6 +1,6 @@
 {#
     Mart (Tabelle, Tageslauf): lead_gelegenheit_kennung
-    Grain: 1 Zeile je alter gelegenheit_id mit KI-Urteil, die heute kein cluster_key mehr ist und eindeutig auf eine heutige gelegenheit_id zeigt.
+    Grain: 1 Zeile je alter gelegenheit_id mit KI-Urteil oder Status im Board, die heute kein cluster_key mehr ist und eindeutig auf eine heutige gelegenheit_id zeigt.
     Zweck: gelegenheit_id = MD5(master_firma_bk|titel_norm). Der Master wechselt von 'n:<name>' oder 'd:<domain>' auf 'd:'/'fn:', sobald eine Firma
            Domain oder Firmenbuchnummer bekommt; das Urteil haengt dann an der alten ID. Die Views lesen die Urteile ueber diese Zuordnung
            (Macro lead_engine_ki_urteile).
@@ -8,15 +8,18 @@
            alten Schluessel nachrechnen (MD5 ueber nvarchar wie in bv_stelle_cluster). Zeigt eine alte ID auf mehrere heutige, fehlt sie.
     Schluessel: alt_gelegenheit_id (char(32), PK).
     Laufzeit: Hash Joins sind vorgegeben (unter 1 Sekunde); ohne sie rechnet SQL Server die Schluessel verschachtelt neu (ueber 15 Sekunden).
-    Quellen: landing.lead_engine_ki_bewertung, bv_stelle_cluster, link_stelle_firma, bv_firma_same_as_basis
+    Quellen: landing.lead_engine_ki_bewertung, steuerung.gelegenheit_status, bv_stelle_cluster, link_stelle_firma, bv_firma_same_as_basis
     Version: 2026-12-25 V1.0 Erste Fassung
+    Version: 2026-12-25 V1.1 auch IDs mit Status im Board (fuer lead_massstab_v)
 #}
 {{ config(materialized='table', as_columnstore=false, tags=['report'],
           post_hook=["{{ lead_engine_tabelle_schluessel('alt_gelegenheit_id', 'char(32)', none, 1) }}", "{{ lead_engine_tabelle_schluessel('alt_gelegenheit_id', 'char(32)', none, 2) }}"]) }}
 
-with alt as (   -- bewertete IDs, die heute kein cluster_key mehr sind
-    select distinct k.gelegenheit_id
-    from {{ source('lead_engine', 'lead_engine_ki_bewertung') }} k
+with alt as (   -- bewertete oder im Board entschiedene IDs, die heute kein cluster_key mehr sind
+    select k.gelegenheit_id
+    from (select cast(gelegenheit_id as varchar(200)) as gelegenheit_id from {{ source('lead_engine', 'lead_engine_ki_bewertung') }}
+          union
+          select cast(gelegenheit_id as varchar(200)) from {{ source('steuerung', 'gelegenheit_status') }}) k
     left hash join (select distinct cluster_key from {{ ref('bv_stelle_cluster') }}) c on c.cluster_key = k.gelegenheit_id
     where c.cluster_key is null
 ),
